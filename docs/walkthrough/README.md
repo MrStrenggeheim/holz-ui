@@ -7,7 +7,9 @@ The sample workbench has three editors. Each uses a different style for Save.
 Run `holz demo ./workbench`, enter that directory, and run `holz review`.
 Choose the Save group and preview the clay treatment across its three usages.
 
-![Review comparing the original Save buttons with the selected treatment](review.webp)
+![Original and proposed treatments for Save notebook, Save diagram, and Save template](save-comparison.png)
+
+[View the full review screen](review.webp)
 
 ## Set the scope
 
