@@ -8,6 +8,17 @@
 <body>
 <header><div class="bar"><img src="/wordmark.svg" alt="holz-ui" width="116" height="28"><nav aria-label="Workspace"><a href="#review">Review</a><a href="#gallery">Gallery</a></nav></div></header>
 <main id="main"><p>Loading review…</p></main>
-<dialog aria-labelledby="impact-title"><form method="dialog"><h2 id="impact-title">Decision impact</h2><div id="impact"></div><div class="actions"><button>Back to review</button><button type="button" class="primary" id="confirm">Confirm decision</button></div></form></dialog>
+<dialog aria-labelledby="impact-title"><form method="dialog">
+  <h2 id="impact-title">Decision impact</h2><div id="impact"></div>
+  <label for="lifetime">Save decision for</label>
+  <select id="lifetime" aria-describedby="destination">
+    <option value="once">This review only</option>
+    <option value="user">My future projects</option>
+    <option value="project">This project</option>
+  </select>
+  <p id="destination"></p>
+  <label id="init-consent" hidden><input type="checkbox"> Initialize Holz in <code></code></label>
+  <div class="actions"><button>Back to review</button><button type="button" class="primary" id="confirm">Confirm decision</button></div>
+</form></dialog>
 <p id="status" role="status"></p>
 </body></html>

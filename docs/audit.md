@@ -1,7 +1,10 @@
 # Auditing UI variants
 
-`await audit(root, options = {})` returns `{ groups, mode, cache, warnings }`.
+`await audit(targetRoot, options = {})` returns `{ groups, mode, cache, warnings }`.
 Import the named export from `lib/audit.mjs`.
+The audit reads project configuration, HTML and local assets from `targetRoot`.
+Pass `{ storageRoot }` to put cache entries and captures in a separate directory, such as a temporary review workspace.
+The default storage root is `targetRoot`.
 The default result contains roles with two or more variants.
 Pass `includeUniform: true` to return every observed role, including roles with a single usage or a single surviving treatment.
 
@@ -46,6 +49,9 @@ Source variants compare sorted classes, authored inline style text and data attr
 Each variant exposes those observations in `source`, with `styles: {}` and `evidence: "source"`.
 Different source signatures can render identically.
 Set `mode: "source"` to select this lightweight inventory explicitly.
+For a one-pass scan, use `audit(targetRoot, { sourceOnly: true })`.
+It scans configured source files, skips live routes and screenshots, and leaves the filesystem untouched.
+Pass `cache: true` to enable incremental caching for repeated source-only scans.
 Set `render: true` or `mode: "computed"` to require Chromium measurements.
 A browser launch failure surfaces as an error.
 
@@ -89,12 +95,17 @@ Computed variants merge equal measured styles even when class names or datasets 
 Usages have `{ file, line, label }`.
 Static references identify the project-relative HTML file and one-based opening-tag line.
 Live references identify the final page URL and set `line: null`.
-With `screenshots: true`, a successful element capture adds `image`, a project-relative PNG path under `.holz/cache/audit/`.
+With `screenshots: true`, a successful element capture adds `image`, a storage-relative PNG path under `.holz/cache/audit/`.
 Capture failures appear in `warnings`.
+
+`directions(targetRoot, id, fixtures, { storageRoot })` in `lib/snapshot.mjs` reads local fixtures from the target and returns storage-relative PNG paths under `.holz/cache/directions/`.
+For a concept approval, take the receipt's `fixture` from the selected usage's `file` and its `variantId` from the selected variant's `id` (the SHA-256 hash of the PNG).
+The CLI can verify a receipt with `scopeMode: "concept"` by capturing that fixture again and comparing the hash.
+Keep temporary storage available while the review is open, including across project initialization.
 
 ## Incremental cache
 
-Each static page has a separate cache entry under `.holz/cache/audit/`.
+Each target and static page has a separate cache entry under the storage root's `.holz/cache/audit/`.
 Cache keys include HTML bytes, audit format version, renderer selection, Playwright version, viewport, properties and screenshot setting.
 Rendered entries additionally validate hashes of the local resources actually requested, including nested CSS imports.
 Source-only entries include the hashes of CSS files under `sources`.

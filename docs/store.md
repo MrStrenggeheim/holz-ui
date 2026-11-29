@@ -16,7 +16,7 @@ Each project owns its JSON records and a rebuildable SQLite FTS5 index.
 ## Configuration and initialization
 
 The built-in configuration is `{"sources":["."]}`.
-User preferences come from `$XDG_CONFIG_HOME/holz-ui/config.json`, falling back to `~/.config/holz-ui/config.json` when the XDG path is unset or relative.
+User settings come from `$XDG_CONFIG_HOME/holz-ui/config.json`, falling back to `~/.config/holz-ui/config.json` when the XDG path is unset or relative.
 Project initialization writes only inside the project.
 It creates `holz.config.json` with project overrides in `options.config`. An empty object inherits user defaults.
 Configuration merges by top-level key, so a project can replace the entire `sources` array.

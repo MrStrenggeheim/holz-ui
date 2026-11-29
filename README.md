@@ -1,101 +1,74 @@
-<picture><source media="(prefers-color-scheme: dark)" srcset="brand/wordmark-reverse.svg"><img src="brand/wordmark.svg" width="220" alt="holz-ui"></picture>
+<p align="center"><img src="brand/logo.png" alt="Holz Cross-stack mark" width="80" height="80"></p>
+<h1 align="center">holz-ui</h1>
+<p align="center">The agentic UI framework for consistent iteration.</p>
 
-# The agentic UI framework for consistent iteration
+When three screens solve the same task three different ways, lay them side by side.
+Choose the treatment that fits, keep exceptions where they make sense, and give the next agent a working example.
 
-Holz shows where the same component has acquired different treatments, lets you choose visually, and gives the next agent a searchable record of that choice.
-
-[Visual workflow report](docs/workflow.md) · [Illustrated Save-button walkthrough](docs/walkthrough/README.md) · [Default rules and their sources](docs/sources.md) · [Brand assets](brand/)
-
-## Try the actual loop
-
-Requires Node 24 and Python 3 for static HTML discovery.
-For visual analysis, install the Chromium build associated with Playwright.
-From a checkout:
+## Install for your account
 
 ```sh
-gh repo clone MrStrenggeheim/holz-ui
-cd holz-ui
-npm ci
-npx playwright install chromium
-npm link
-holz demo /tmp/holz-workbench
-cd /tmp/holz-workbench
-holz review
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz install
 ```
 
-Open the printed loopback URL.
-The workbench has three Save controls.
-Choose a treatment, inspect the proposed appearance across the three usages, optionally choose a reason, then confirm its scope.
-In another terminal in the same demo directory:
+This installs the CLI and agent skill for your user account.
+It requires Node 24 and read access to this repository.
+
+<details>
+<summary>Try one task without a persistent install</summary>
 
 ```sh
-holz context "save control"
-holz check --visual
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz guide "simplify this toolbar" --text
 ```
 
-The visual check reports the remaining mismatches.
-Ask the coding agent to implement the recorded choice, then rerun the check.
-For an explicit baseline, run `holz snapshot workbench-reference`, inspect its PNG, then run `holz approve workbench-reference HASH` with the hash from the capture.
+</details>
 
-## Install in your own project
+## From first sketch to next feature
 
-| Scope | Command | Result |
-|---|---|---|
-| Per project | `npm install -D github:MrStrenggeheim/holz-ui#v0.1.0`, then `npx playwright install chromium` and `npx holz init --agent` | Version-pinned CLI, shared registry and agent entry instructions |
-| Per user | From the checkout, run `npm ci`, `npx playwright install chromium`, `npm link`, then `holz init --user --agent` | Shell command, XDG defaults and user skill links for compatible Codex and Claude installations |
-| Existing application | In its root, run `holz init --agent` | Seed rules, discover static component roles, install scoped agent instructions; configure routes for a dynamic app |
-| New specification | `holz init --agent --spec brief.md` | Draft concept and initial rulebook. Render candidate fixtures and open a visual choice with `holz concept direction a.html b.html` |
-| Personal taste | `holz prefer DECISION_ID`, then `holz init --preferences` in a project | Explicitly import a personal guideline without inheriting another project's file paths |
+| Step | In practice |
+| --- | --- |
+| **Set a direction** | Start with a product brief or inventory an existing UI. Compare up to three rendered concepts and approve a reference screen. |
+| **Review inconsistencies** | See variations of the same component together. Preview your choice across usages, then select where it applies. |
+| **Build on past decisions** | An agent searches by task and finds the component, its source, the relevant rules, and the reason behind a choice. |
+| **Check the change** | Run quick checks as you edit. Before handoff, compare screenshots, scan for accessibility issues, and run the project’s interaction tests. |
 
-For a project-local install prefix commands with `npx`. On Linux the browser may also require system libraries. Playwright provides `npx playwright install --with-deps chromium` for that environment.
+[Design workflow](docs/workflow.md) · [Save-button walkthrough](docs/walkthrough/README.md)
 
-## What runs when
+## Common commands
 
-| Trigger | Action | Durable change |
-|---|---|---|
-| First setup | Initialize and inventory observable roles. For scripted UIs, configure live routes. | Project config, starter rules, observed component records |
-| Before an edit | Agent calls `holz context "intent"`. Expand a result with `holz get ID`. | Search index refreshes from changed records |
-| Comparing usages | `holz audit` groups comparable roles and styles. `holz review` adds captures, scoped choices, exceptions and impact preview. | Confirmation saves a decision. The coding agent applies it at the shared implementation |
-| Choosing a concept | `holz concept ID A.html B.html [C.html]` | Chosen direction, linked reference and approved PNG |
-| During iteration | `holz check --changed` on edit. Use `holz check --visual --a11y --run` for the full pass. | Findings, visual reference candidates and native scenario exit results |
-| Maintaining examples | `holz snapshot ID`, `holz compare`, then `holz approve ID SHA256` | Reviewed PNG enters the reference collection |
-| Browsing history | `holz gallery` | Opens approved reference images and recorded decisions |
+| When you want to… | Run |
+| --- | --- |
+| Get a second opinion on a design | `holz guide "review the hierarchy of this form"` |
+| Choose between rendered alternatives | `holz concept editor compact.html spacious.html` |
+| Compare inconsistent controls | `holz review` or `holz review --route http://localhost:3000` |
+| Find existing decisions before an edit | `holz context "edit a saved component"` |
+| Give a project shared design memory | `holz init` in its repository |
 
-## Components
+Guidance, audits, and visual choices work before project initialization.
+Use a choice once, remember it across projects, or adopt it for specific project usages.
+Static HTML discovery uses Python 3.
+Visual commands use Playwright and Chromium.
+[First-use walkthrough](docs/anywhere.md) · [Install and agent discovery](docs/install.md)
 
-| Subsystem | Implementation | Details |
-|---|---|---|
-| Registry and retrieval | Versioned JSON with stable IDs, DTCG theme import, SQLite FTS and one-hop links | [Store](docs/store.md) · [Model](docs/model.md) · [Tokens](docs/tokens.md) |
-| Drift discovery | Static HTML parser, Chromium computed styles, project routes, dependency-aware cache | [Audit](docs/audit.md) |
-| Visual decisions | Local review server, source captures, treatment previews, explicit scope and impact confirmation | [Review](docs/review.md) |
-| Reference comparison | Scriptable fixture states, screenshot comparison, hash-bound approval | [References](docs/references.md) |
-| Enforcement | Link and source checks, approved treatments, reference images, native project commands | [Checks and hooks](docs/check.md) |
-| Agent adapters | Portable skill, project instructions, Claude Code plugin with prompt and edit hooks, Git hook example | [Integration](integration/) |
-| Rulebook and identity | Original do/don't records with applicability and evidence, woodcut h, light and dark assets | [Sources](docs/sources.md) · [Brand](brand/) |
+<details>
+<summary>Explore the rest of the CLI</summary>
 
-### Storage
+| Task | Commands |
+| --- | --- |
+| Inspect drift or try a sample | `holz audit --source`, `holz audit --render`, `holz demo DIR` |
+| Verify the implementation | `holz check --changed`, `holz check --visual --a11y --run`, or `holz check --decision -` with a one-off review receipt on stdin |
+| Maintain reference screens | `holz snapshot ID`, `holz compare`, `holz approve ID HASH`, `holz gallery` |
+| Build the project registry | `holz init --spec brief.md`, `holz inventory`, `holz put FILE`, `holz tokens FILE THEME_ID` |
+| Look up or reuse a record | `holz list TYPE`, `holz get ID`, `holz prefer ID` |
+| Connect an agent | `holz doctor` checks discovery. `holz mcp` serves tools over stdio. |
 
-Commit `holz.config.json`, `.holz/records/*.json` and approved `.holz/references/*.png`.
-Each reference can identify fixture, viewport, theme, state and interaction steps.
-The search index and candidate images are rebuildable local files.
-The user config is `$XDG_CONFIG_HOME/holz-ui/config.json` or `~/.config/holz-ui/config.json`.
+</details>
 
-### Project boundaries
+## What carries forward
 
-Automatic rendering currently covers static HTML/CSS and running web routes, including JavaScript-rendered applications.
-Tags such as `data-holz-role="save"` make semantic grouping more precise.
-A native app can use the registry and its own scenario commands; automatic native control discovery requires a platform adapter.
-The visual picker previews a treatment on comparable labels and preserves captured originals.
-The final rendered application and its task tests establish whether the chosen implementation works.
-The 21 starter rules supply review guidance with stated scope. Executable project checks are registered separately.
+- **Design kit.** Version components, styles, themes, and rules alongside the code. Import design tokens with their aliases intact. [Record model](docs/model.md) · [Tokens](docs/tokens.md)
+- **Reference gallery.** Revisit an approved screen by state or theme. Overlay a new capture and inspect what moved before accepting it. [Gallery guide](docs/references.md)
+- **Agent workflow.** File-based agents can read the portable skill directly. Shell and MCP clients can retrieve guidance, open visual reviews, and verify decisions. Optional Claude Code hooks automate retrieval and post-edit checks. [Integration guide](docs/install.md) · [Checks](docs/check.md)
+- **Rulebook.** Browse 21 sourced design guidelines with examples, counterexamples, and limits on where each applies. [Rules and sources](docs/sources.md)
 
-### Brand
-
-*Holz* is German for wood. The cut-out **h** in a block is an homage to Arno Holz’s *Kunst = Natur − x*.
-
-### Agent installation
-
-`holz init --agent` adds one marked entry to project instructions and installs the workflow under `.holz/agent.md`.
-To install user-level skill discovery links, run `holz init --user --agent`.
-The Claude adapter also supports automatic retrieval and post-edit checks; from a project initialized by Holz, launch `claude --plugin-dir /path/to/holz-ui/integration/claude`.
-Consult [Claude Code’s plugin reference](https://code.claude.com/docs/en/plugins-reference) for host configuration.
+*Three stacked timbers give Holz its mark. The name nods to Arno Holz and his formula for art, Kunst = Natur − x.*

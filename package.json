@@ -1,6 +1,6 @@
 {
   "name": "holz-ui",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "The agentic UI framework for consistent iteration",
   "type": "module",
   "bin": {

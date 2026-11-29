@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
 
 const event=JSON.parse(fs.readFileSync(0,'utf8'));
@@ -12,9 +14,11 @@ while(!fs.existsSync(path.join(root,'holz.config.json'))) {
 const lookup=process.argv[2]==='context';
 const file=event.tool_input?.file_path;
 if(!lookup && (!file || !/\.(css|scss|html?|[jt]sx?|vue|svelte|swift|kt|dart|json)$/i.test(file))) process.exit(0);
-const local=path.join(root,'node_modules','.bin','holz');
-const cli=fs.existsSync(local)?local:'holz';
-const result=spawnSync(cli,lookup?['context',event.prompt || '', '--limit','4']:['check','--changed'],{cwd:root,encoding:'utf8',timeout:10000});
+const bundled=fileURLToPath(new URL('../../../bin/holz.mjs',import.meta.url));
+const installed=path.join(os.homedir(),'.local/bin/holz');
+const cli=fs.existsSync(bundled)?bundled:installed;
+const args=lookup?['context','--limit','4','--',event.prompt || '']:['check','--changed'];
+const result=spawnSync(process.execPath,[cli,...args],{cwd:root,encoding:'utf8',timeout:10000});
 if(result.error) {console.error(result.error.message);process.exit(1);}
 if(result.status!==0 && !lookup) {
   console.log(JSON.stringify({decision:'block',reason:(result.stdout||result.stderr).slice(0,5000)}));

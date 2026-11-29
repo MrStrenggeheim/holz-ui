@@ -1,6 +1,7 @@
 # Design workflow
 
-Run `holz init --agent` in the project root to create its design registry.
+Start with `holz guide "simplify this toolbar" --text` in any directory.
+Run `holz init` when you want to keep shared project decisions.
 
 | When | Action | Outcome |
 | --- | --- | --- |
@@ -10,6 +11,7 @@ Run `holz init --agent` in the project root to create its design registry.
 | Verifying the result | Run `holz check --visual --a11y --run` for a configured project. | Visual, accessibility, and scenario findings |
 | Maintaining references | Capture a screen with `holz snapshot ID`, inspect it with `holz compare`, and approve the reviewed hash. | A reproducible baseline |
 
-Confirm the usages and save the decision to the project.
+Choose **Use this once**, **Remember for me**, or **Adopt for this project**.
+A one-off choice returns a receipt that the agent can verify during the task.
 
 [Follow the Save-button example](walkthrough/README.md) · [Explore the sources](sources.md)

@@ -2,8 +2,8 @@ import { spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-export function parseSource(bytes) {
-  const marker = 'data-holz-' + randomUUID();
+export function parseSource(bytes, { markLines = true } = {}) {
+  const marker = markLines ? 'data-holz-' + randomUUID() : '';
   const parser = fileURLToPath(new URL('./html-source.py', import.meta.url));
   return new Promise((resolve, reject) => {
     const child = spawn('python3', [parser, marker], { stdio: 'pipe' });
@@ -40,6 +40,10 @@ export function describe({ tag, attrs, text }) {
   const classes = (attrs.class || '').split(/\s+/).filter(Boolean).sort().join(' ');
   const dataset = Object.entries(attrs).filter(([k]) => k.startsWith('data-') && k !== 'data-holz-key').sort();
   if (!component && !role && !classes && !attrs.style && !dataset.length) return;
+  if (!component && role === 'heading') {
+    const level = attrs['aria-level'] || (/^h[1-6]$/.test(tag) ? tag.slice(1) : '2');
+    role = 'heading-' + level;
+  }
   role = component || role || tag;
   const label = (attrs['aria-label'] || attrs.alt || text || attrs.title || attrs.value || classes || tag)
     .trim().replace(/\s+/g, ' ').slice(0, 120);

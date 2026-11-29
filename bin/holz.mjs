@@ -1,69 +1,49 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import {createHash} from 'node:crypto';
 import path from 'node:path';
-import os from 'node:os';
+import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {parseArgs} from 'node:util';
-import {init,list,put,context,get,config} from '../lib/store.mjs';
-import {inventory} from '../lib/inventory.mjs';
-import {check} from '../lib/check.mjs';
-import {installAgent,linkUserSkill} from '../lib/install.mjs';
-import {snapshot,approve,directions,accessibility} from '../lib/snapshot.mjs';
+import {isDeepStrictEqual,parseArgs} from 'node:util';
+import {findProject,temporaryStorage} from '../lib/workspace.mjs';
 
-const help=`holz-ui · The agentic UI framework for consistent iteration
+const help = `holz-ui · Design guidance anywhere, project memory on demand
 
-holz init [--agent] [--spec FILE]     Initialize the project and seed its rulebook
-holz init --user                      Install personal defaults and portable agent skill
-holz context "TASK" [--limit 8]        Return matching project records and related evidence
-holz get ID | list [TYPE] | put RECORD.json    Browse or upsert a record
-holz audit [--all] [--json]           Find differences between comparable usages
-holz review [--port N]                Open local visual choices and persist decisions
-holz concept ID A.html B.html         Compare two or three rendered design directions
-holz check [--changed] [--visual] [--a11y] [--run]   Check records, source, decisions, journeys
-holz gallery [--port N]               Open the project's gallery
-holz tokens FILE THEME_ID              Import a design-token theme into the registry
-holz snapshot ID                      Render a reference and compare its approved hash
-holz compare                         Generate before/after reference comparison HTML
-holz approve ID SHA256                Accept the reviewed screenshot into version control
-holz prefer DECISION                  Save a preference for explicit reuse in other projects
-holz demo DIR                         Create a working sample with three Save variants
-All commands accept --root DIR. Use holz help for this list.`;
+  holz guide "simplify this toolbar"       Find design methods and scoped guidance
+  holz context "edit a saved component"    Retrieve relevant rules, decisions and components
+  holz audit [--source | --render]          Group inconsistent UI treatments
+  holz review [--route URL]                 Compare usages and choose how long to keep a decision
+  holz concept ID A.html B.html [C.html]    Compare candidate directions on the same content
+  holz check --decision -                  Verify a review receipt read from stdin
+  holz check --visual --a11y --run          Check applicable treatments, accessibility and scenarios
+  holz install | doctor | mcp               Install for this user, inspect discovery, or serve MCP
+  holz init [--agent] [--spec FILE]         Establish project memory
+  holz list [TYPE] | get ID                 Browse visible records
+  holz prefer ID                           Remember an existing adopted decision for this user
 
-const {positionals,values}=parseArgs({allowPositionals:true,options:{
-  root:{type:'string'},agent:{type:'boolean'},spec:{type:'string'},user:{type:'boolean'},
+Project records: put FILE, inventory, tokens FILE THEME_ID, gallery, snapshot ID,
+compare, approve ID HASH. Run holz demo DIR for a sample project.
+Use --root DIR to work from another location. For guidance, --text gives a readable
+summary and --limit N bounds the number of results. JSON is the default.`;
+
+const {positionals,values} = parseArgs({allowPositionals:true,options:{
+  root:{type:'string'},agent:{type:'boolean'},'no-agent':{type:'boolean'},spec:{type:'string'},user:{type:'boolean'},
   limit:{type:'string'},port:{type:'string'},all:{type:'boolean'},changed:{type:'boolean'},
-  json:{type:'boolean'},run:{type:'boolean'},visual:{type:'boolean'},help:{type:'boolean'},
-  preferences:{type:'boolean'},render:{type:'boolean'},a11y:{type:'boolean'}
+  json:{type:'boolean'},text:{type:'boolean'},run:{type:'boolean'},visual:{type:'boolean'},help:{type:'boolean'},
+  preferences:{type:'boolean'},render:{type:'boolean'},a11y:{type:'boolean'},
+  'claude-plugin':{type:'boolean'},route:{type:'string',multiple:true},source:{type:'boolean'},decision:{type:'string'}
 }});
-const [cmd,...args]=positionals;
-const base=path.resolve(values.root || process.cwd());
-function discover() {
-  let cursor=base;
-  while(!fs.existsSync(path.join(cursor,'holz.config.json'))) {
-    const parent=path.dirname(cursor);
-    if(cursor===parent) throw Error('Run holz init in this project first');
-    cursor=parent;
-  }
-  return cursor;
-}
-const dataDir=path.join(process.env.XDG_CONFIG_HOME || path.join(os.homedir(),'.config'),'holz-ui');
-const output=o=>console.log(JSON.stringify(o,null,2));
-const json=f=>JSON.parse(fs.readFileSync(f,'utf8'));
-function userInit() {
-  fs.mkdirSync(path.join(dataDir,'skills/holz-ui'),{recursive:true});
-  const cfg=path.join(dataDir,'config.json');
-  if(!fs.existsSync(cfg)) fs.writeFileSync(cfg,'{}\n');
-  fs.copyFileSync(fileURLToPath(new URL('../integration/skills/holz-ui/SKILL.md',import.meta.url)),path.join(dataDir,'skills/holz-ui/SKILL.md'));
-  if(values.agent) linkUserSkill(os.homedir(),path.join(dataDir,'skills/holz-ui'));
-  console.log(dataDir);
-}
-function initialize(root) {
+const [cmd,...args] = positionals;
+const base = path.resolve(values.root || process.cwd());
+const output = value => console.log(JSON.stringify(value,null,2));
+const readJSON = file => JSON.parse(fs.readFileSync(file,'utf8'));
+
+async function initialize(root) {
+  const {init,list,put} = await import('../lib/store.mjs');
   fs.mkdirSync(root,{recursive:true});
   init(root);
   const ignored=path.join(root,'.holz/.gitignore');
   if(!fs.existsSync(ignored)) fs.writeFileSync(ignored,'cache/\nindex.sqlite*\n');
-  if(values.agent) installAgent(root);
+  if(!values['no-agent'] && cmd==='init') (await import('../lib/install.mjs')).installAgent(root);
   if(values.spec) {
     const body=fs.readFileSync(path.resolve(values.spec),'utf8');
     const prior=list(root).find(r=>r.id==='product-concept');
@@ -72,73 +52,125 @@ function initialize(root) {
       if(!list(root).some(r=>r.id===id)) put(root,{id,type:'concept',title:'Product design brief',status:'draft',body,links:prior?[prior.id]:[]});
     }
   }
-  if(values.preferences && fs.existsSync(path.join(dataDir,'preferences'))) {
-    for(const f of fs.readdirSync(path.join(dataDir,'preferences'))) {
-      const r=json(path.join(dataDir,'preferences',f));
-      if(!list(root).some(x=>x.id===r.id)) put(root,r);
-    }
-  }
 }
+
 async function run() {
   if(values.help || !cmd || cmd==='help'){console.log(help);return;}
-  if(cmd==='init'){if(values.user) userInit();else {initialize(base);output({root:base,...await inventory(base)});}return;}
+  if(cmd==='mcp') return (await import('../lib/mcp.mjs')).serveMcp(base);
+  if(cmd==='install' || cmd==='doctor' || (cmd==='init' && values.user)) {
+    const {installUser,doctor}=await import('../lib/install.mjs');
+    output(await (cmd==='doctor'?doctor():installUser({claudePlugin:values['claude-plugin']})));return;
+  }
+  if(cmd==='init'){
+    await initialize(base);
+    const {inventory}=await import('../lib/inventory.mjs');
+    output({root:base,...await inventory(base)});return;
+  }
   if(cmd==='demo'){
     if(!args[0]) throw Error('Supply a new demo directory');
     const target=path.resolve(base,args[0]);
     if(fs.existsSync(target)&&fs.readdirSync(target).length) throw Error('Demo requires an empty destination');
     fs.cpSync(fileURLToPath(new URL('../examples/workbench',import.meta.url)),target,{recursive:true});
-    initialize(target);
+    await initialize(target);
+    const {put}=await import('../lib/store.mjs');
     put(target,{id:'saving',type:'concept',title:'Save work across editors',body:'A consistent save treatment should be recognizable in every editor.'});
     put(target,{id:'save-button',type:'component',title:'Save control',file:'index.html',role:'save',links:['saving']});
     put(target,{id:'workbench-reference',type:'reference',title:'Workbench at rest',fixture:'index.html',links:['save-button']});
     console.log(target);return;
   }
-  const root=discover();
-  switch(cmd) {
-    case 'tokens':{const {importTokens}=await import('../lib/tokens.mjs');output(await importTokens(root,path.resolve(args[0]),args[1]));break;}
-    case 'get':{const r=get(root,args[0]);if(!r)throw Error('Unknown record '+args[0]);output(r);break;}
-    case 'inventory':output(await inventory(root));break;
-    case 'list':output(list(root).filter(r=>!args[0] || r.type===args[0]));break;
-    case 'put':output(put(root,json(path.resolve(args[0]))));break;
-    case 'context':output(context(root,args.join(' '),Number(values.limit||8)));break;
-    case 'compare':{const {referenceGallery}=await import('../lib/reference-gallery.mjs');output(await referenceGallery(root));break;}
-    case 'snapshot':{const result=await snapshot(root,args[0]);output(result);if(result.match===false)process.exitCode=1;break;}
-    case 'approve':output(approve(root,args[0],args[1]));break;
-    case 'prefer':{
-      const r=list(root).find(r=>r.type==='decision' && r.action==='adopt' && r.id===args[0]);
-      if(!r)throw Error('Choose an adopted decision ID');
-      const pref={id:'pref-'+r.id,type:'guideline',title:r.title,styles:r.styles,role:r.role,why:r.why,originDecision:r.id};
-      const dir=path.join(dataDir,'preferences');fs.mkdirSync(dir,{recursive:true});
-      fs.writeFileSync(path.join(dir,pref.id+'.json'),JSON.stringify(pref,null,2)+'\n');output(pref);break;
-    }
-    case 'check':{
-      const auditResult=values.visual?await runAudit(root,{includeUniform:true,mode:'computed'}):undefined;
-      const result=await check(root,{...values,auditResult});
-      if(values.a11y) {
-        const resultA11y=await accessibility(root,config(root));result.findings.push(...resultA11y.findings);result.a11yFixtures=resultA11y.scanned;if(resultA11y.findings.length)result.ok=false;
+
+  const project=findProject(base);
+  const root=project || base;
+  if(cmd==='guide' || cmd==='context'){
+    if(!args.join(' ').trim()) throw Error('Describe the task or component');
+    const {guidance}=await import('../lib/guidance.mjs');
+    const hits=await guidance(base,project,args.join(' '),Number(values.limit??8));
+    const {explainMethods,formatGuidance}=await import('../lib/methods.mjs');
+    const result=cmd==='guide'?explainMethods(hits,Number(values.limit??8)):hits;
+    if(values.text) console.log(formatGuidance(result)); else output(result);
+    return;
+  }
+
+  const {config,get,list,put}=await import('../lib/store.mjs');
+  const {preferences,rememberPreference,bundledGuidance}=await import('../lib/guidance.mjs');
+  let storage;
+  const evidenceRoot=()=>storage??=project || temporaryStorage();
+  async function runAudit(extra={}) {
+    const {audit}=await import('../lib/audit.mjs');
+    return audit(root,{all:values.all,storageRoot:evidenceRoot(),...(values.route?{routes:values.route,sources:[]}:{}),
+      ...(values.source?{sourceOnly:true}:{}),...(values.render?{mode:'computed',screenshots:true}:{}),...extra});
+  }
+  if(cmd==='list' || cmd==='get'){
+    const visible=new Map();
+    for(const [origin,records] of [['default',bundledGuidance()],['user',preferences()],['project',project?list(root):[]]]){
+      for(const record of records) {
+        const prior=visible.get(record.id);
+        if(prior && isDeepStrictEqual(prior.record,record)) continue;
+        visible.set(record.id,{record,origin});
       }
-      if(values.visual) {
-        result.references=[];
-        for(const ref of list(root).filter(r=>r.type==='reference' && r.fixture && r.hash)) {
-          const render=await snapshot(root,ref.id);
-          result.references.push(render);
-          if(!render.match){result.ok=false;result.findings.push({id:ref.id,severity:'error',message:'Reference image changed',file:render.image});}
-        }
-      }
-      output(result);if(!result.ok)process.exitCode=1;break;
     }
-    case 'audit':{const result=await runAudit(root);output(result);break;}
-    case 'review':case 'concept':case 'gallery':{
-      const result=cmd==='concept'?await directions(root,args[0],args.slice(1)):cmd==='review'?await runAudit(root,{screenshots:true,mode:'computed'}):{groups:[]};
-      const {serve}=await import('../lib/review.mjs');
-      const {url}=await serve(root,result,{port:Number(values.port||0),gallery:cmd==='gallery'});
-      console.log(url);break;
+    if(cmd==='list') output([...visible.values()].filter(({record})=>!args[0] || record.type===args[0]).map(({record,origin})=>({...record,origin})));
+    else {const r=visible.get(args[0]);if(!r)throw Error('Unknown record '+args[0]);output({...r.record,origin:r.origin});}
+    return;
+  }
+  if(cmd==='audit'){output(await runAudit({screenshots:!!project && !!values.render}));return;}
+  if(cmd==='review' || cmd==='concept' || cmd==='gallery'){
+    if(cmd==='gallery' && !project) throw Error('Use holz init to start a project gallery, or holz review for a session');
+    const store=evidenceRoot();
+    const result=cmd==='review'?await runAudit({screenshots:true,mode:'computed'})
+      :cmd==='concept'?await (await import('../lib/snapshot.mjs')).directions(root,args[0],args.slice(1),{storageRoot:store})
+      :{groups:[]};
+    const {serve}=await import('../lib/review.mjs');
+    const {url}=await serve(store,result,{targetRoot:root,projectRoot:project,port:Number(values.port||0),gallery:cmd==='gallery',
+      remember:rememberPreference,
+      onDecision(record,lifetime){console.log(JSON.stringify({event:'decision',lifetime,decision:record}));}});
+    console.log(url);return;
+  }
+  if(cmd==='check'){
+    const {check}=await import('../lib/check.mjs');
+    const {snapshot,accessibility,capture}=await import('../lib/snapshot.mjs');
+    const decisions=[];
+    if(values.decision){
+      const receipt=readJSON(values.decision==='-'?0:path.resolve(values.decision));
+      const record=receipt.decision || receipt;
+      if(record.type!=='decision' || record.action!=='adopt' || !record.variantId || !record.groupId) throw Error('Expected an adopted review receipt');
+      decisions.push(record);
     }
+    const verifyTreatments=values.visual || decisions.some(d=>d.scopeMode!=='concept');
+    const auditResult=verifyTreatments?await runAudit({includeUniform:true,mode:'computed'}):undefined;
+    const result=await check(root,{...values,decisions,auditResult});
+    if(values.a11y){
+      const cfg=config(root);
+      if(values.route){cfg.sources=[];cfg.audit={...cfg.audit,routes:values.route};}
+      const health=await accessibility(root,cfg);
+      result.findings.push(...health.findings);result.a11yFixtures=health.scanned;
+    }
+    result.references=[];
+    for(const d of decisions.filter(d=>d.scopeMode==='concept')){
+      const fixture=d.fixture || d.usages?.[0]?.file || d.scope?.[0]?.file;
+      if(!fixture)throw Error('Direction receipt is missing its fixture');
+      const hash=createHash('sha256').update(await capture(root,fixture)).digest('hex');
+      result.references.push({id:d.id,hash,baseline:d.variantId,match:hash===d.variantId});
+    }
+    if(project && values.visual){
+      for(const ref of list(root).filter(r=>r.type==='reference' && r.fixture && r.hash)) result.references.push(await snapshot(root,ref.id));
+    }
+    for(const ref of result.references.filter(r=>r.match===false))result.findings.push({id:ref.id,severity:'error',message:'Reference image changed',file:ref.image});
+    result.ok=!result.findings.some(f=>f.severity==='error');
+    if(!project && !values.a11y && !decisions.length)result.note='No project rules or session decision selected. Use --a11y, --decision, or holz audit.';
+    output(result);if(!result.ok)process.exitCode=1;return;
+  }
+
+  if(!project)throw Error('This command needs project memory. Run holz init in the target project.');
+  switch(cmd){
+    case 'put':output(put(root,readJSON(path.resolve(args[0]))));break;
+    case 'tokens':output((await import('../lib/tokens.mjs')).importTokens(root,path.resolve(args[0]),args[1]));break;
+    case 'inventory':output(await (await import('../lib/inventory.mjs')).inventory(root));break;
+    case 'compare':output(await (await import('../lib/reference-gallery.mjs')).referenceGallery(root));break;
+    case 'snapshot':{const result=await (await import('../lib/snapshot.mjs')).snapshot(root,args[0]);output(result);if(result.match===false)process.exitCode=1;break;}
+    case 'approve':output((await import('../lib/snapshot.mjs')).approve(root,args[0],args[1]));break;
+    case 'prefer':{const record=get(root,args[0]);if(record?.type!=='decision'||record.action!=='adopt')throw Error('Choose an adopted decision ID');output(await rememberPreference(record));break;}
     default:throw Error('Unknown command '+cmd+'\n'+help);
   }
 }
-async function runAudit(root,extra={}) {
-  const {audit}=await import('../lib/audit.mjs');
-  return audit(root,{cache:!values.all,...(values.render?{mode:'computed',screenshots:true}:{}),...extra});
-}
-run().catch(e=>{console.error('holz: '+e.message);process.exitCode=1;});
+run().catch(error=>{console.error('holz: '+error.message);process.exitCode=1;});

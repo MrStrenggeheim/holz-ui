@@ -3,6 +3,9 @@ const dialog = document.querySelector('dialog');
 const impact = document.querySelector('#impact');
 const confirm = document.querySelector('#confirm');
 const status = document.querySelector('#status');
+const lifetime = document.querySelector('#lifetime');
+const consent = document.querySelector('#init-consent');
+const initialize = consent.querySelector('input');
 let model, group, variant, scope, page, revision;
 let mode = 'selected', action = 'adopt', why = new Set();
 const actions = { adopt: 'Adopt variant', exception: 'Keep as exception', defer: 'Defer decision' };
@@ -83,6 +86,7 @@ function renderGallery() {
       else if (r.styles) card.append(sample(r.styles, r.role || r.title));
       card.append(el('h3', r.title));
       if (r.action) card.append(el('p', actions[r.action] ?? r.action));
+      if (r.lifetime) card.append(el('small', {once:'This review only', user:'Personal preference', project:'Saved to project'}[r.lifetime]));
       if (Array.isArray(r.scope)) card.append(el('small', r.scope.length + ' selected · ' + (r.includesFuture ? 'Includes future instances' : 'Current usages')));
       if (r.description) card.append(el('p', r.description));
       if (r.why?.length && Array.isArray(r.why)) card.append(el('p', r.why.join(' · ')));
@@ -188,11 +192,29 @@ function showImpact() {
   impact.replaceChildren(el('p', actions[action] + ' · ' + variant.label), el('p', scope.size + ' current usages' + (mode === 'project' ? ' and future instances of ' + group.role : '')));
   const list = el('ul');
   for (const u of usages()) if (scope.has(u.index) || mode === 'project') list.append(el('li', (scope.has(u.index) ? '' : 'Exception · ') + u.label + ' · ' + u.file + ':' + u.line));
-  if (mode === 'concept' && action === 'adopt') impact.append(el('p', 'Save the selected fixture and its verified PNG as an approved project reference.'));
-  impact.append(list, el('p', 'Confirmation saves this decision to the project gallery.'));
-  confirm.disabled = false;
+  impact.append(list);
+  lifetime.querySelector('[value=user]').disabled = !model.canRemember || action !== 'adopt';
+  lifetime.value = model.defaultLifetime;
+  updateDestination();
   dialog.showModal();
 }
+function updateDestination() {
+  const project = lifetime.value === 'project';
+  const concept = mode === 'concept' && action === 'adopt';
+  const messages = {
+    once: 'Keep the decision in this review until it closes.',
+    user: 'Remember this treatment as guidance for future reviews.',
+    project: 'Save the decision in the project gallery at ' + model.projectPath + '.',
+  };
+  document.querySelector('#destination').textContent = messages[lifetime.value] + (concept ?
+    (project ? ' Save the verified PNG as a project reference.' : ' Keep the verified PNG in this review until it closes.') : '');
+  consent.hidden = !project || model.projectExists;
+  consent.querySelector('code').textContent = model.projectPath;
+  initialize.checked = false;
+  confirm.disabled = !consent.hidden;
+}
+lifetime.onchange = updateDestination;
+initialize.onchange = () => { confirm.disabled = !initialize.checked; };
 async function load() {
   const response = await fetch('/api/state');
   if (!response.ok) throw Error('Could not load the review. Reload to retry.');
@@ -200,8 +222,9 @@ async function load() {
 }
 confirm.onclick = async () => {
   confirm.disabled = true;
+  lifetime.disabled = initialize.disabled = true;
   try {
-    const response = await fetch('/api/decisions', {method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':model.token},body:JSON.stringify({revision,groupId:group.id,variantId:variant.id,scope:[...scope],scopeMode:mode,action,why:[...why]})});
+    const response = await fetch('/api/decisions', {method:'POST',headers:{'Content-Type':'application/json','X-Review-Token':model.token},body:JSON.stringify({revision,groupId:group.id,variantId:variant.id,scope:[...scope],scopeMode:mode,action,why:[...why],lifetime:lifetime.value,initIfMissing:!consent.hidden && initialize.checked})});
     const data = await response.json();
     if (!response.ok) {
       if (response.status === 409) { model = await load(); dialog.close(); render(); status.textContent = data.error.replace('Reload and check','Check'); return; }
@@ -215,7 +238,7 @@ confirm.onclick = async () => {
   } catch (e) {
     const msg = el('p',e.message || 'Save failed. Check the connection and retry.','error');
     msg.setAttribute('role','alert'); impact.append(msg); confirm.disabled = false;
-  }
+  } finally { lifetime.disabled = initialize.disabled = false; }
 };
 try {
   model = await load();

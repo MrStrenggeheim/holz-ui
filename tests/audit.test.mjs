@@ -1,11 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, writeFile, readFile, rm, unlink } from 'node:fs/promises';
+import { access, mkdtemp, writeFile, readFile, rm, unlink } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { audit } from '../lib/audit.mjs';
 import { playwright } from '../adapters/playwright.mjs';
+import { capture, directions } from '../lib/snapshot.mjs';
+import { init } from '../lib/store.mjs';
 
 async function fixture(t) {
   const root = await mkdtemp(path.join(os.tmpdir(), 'holz-audit-'));
@@ -37,6 +40,44 @@ test('source observations preserve references and distinguish evidence from meas
 });
 
 const available = Boolean(playwright(process.cwd()));
+test('source-only scan honors target config and creates storage only for explicit caching', async t => {
+  const root = await fixture(t);
+  const storageRoot = path.join(await fixture(t), 'evidence');
+  await writeFile(path.join(root, 'holz.config.json'), JSON.stringify({
+    sources: ['one.html'], audit: {render: true, routes: ['/live'], screenshots: true}
+  }));
+  await writeFile(path.join(root, 'one.html'), '<button>Save</button>');
+  await writeFile(path.join(root, 'two.html'), '<button>Ignore</button>');
+  const options = {storageRoot, sourceOnly: true, includeUniform: true};
+  const result = await audit(root, options);
+  assert.equal(result.mode, 'source');
+  assert.deepEqual(result.groups[0].variants[0].usages, [{file:'one.html',label:'Save',line:1}]);
+  await assert.rejects(access(storageRoot), {code:'ENOENT'});
+  await audit(root, {...options, cache:true});
+  assert.equal((await audit(root, {...options, cache:true})).cache.hits, 1);
+  await assert.rejects(access(path.join(root, '.holz')), {code:'ENOENT'});
+});
+
+test('external direction captures survive project initialization and match the selected fixture', {skip: !available}, async t => {
+  const root = await fixture(t);
+  const storageRoot = await fixture(t);
+  const fixtures = ['a.html', 'b.html'];
+  for (const file of fixtures) await writeFile(path.join(root, file), '<h1>' + file + '</h1>');
+  const { groups } = await directions(root, 'layout', fixtures, {storageRoot});
+  await assert.rejects(access(path.join(root, '.holz')), {code:'ENOENT'});
+  init(root);
+  const hash = bytes => createHash('sha256').update(bytes).digest('hex');
+  const variants = groups[0].variants;
+  assert.notEqual(variants[0].id, variants[1].id);
+  for (const [i, variant] of variants.entries()) {
+    const [usage] = variant.usages;
+    assert.equal(usage.file, fixtures[i]);
+    assert.equal(usage.image, '.holz/cache/directions/' + variant.id + '.png');
+    assert.equal(hash(await readFile(path.join(storageRoot, usage.image))), variant.id);
+  }
+  assert.equal(hash(await capture(root, variants[0].usages[0].file)), variants[0].id);
+});
+
 test('workbench demo renders three Save treatments', {skip: !available}, async t => {
   const root = await fixture(t);
   const html = await readFile(new URL('../examples/workbench/index.html', import.meta.url));
@@ -44,6 +85,7 @@ test('workbench demo renders three Save treatments', {skip: !available}, async t
   const { groups } = await audit(root, { render: true });
   const save = groups.find(group => group.role === 'save');
   assert.equal(save.variants.length, 3);
+  assert.deepEqual(groups.map(group => group.role), ['save']);
   assert.equal(new Set(save.variants.map(v => v.styles['background-color'])).size, 3);
 });
 
@@ -55,14 +97,17 @@ test('computed variants survive convergence, imported CSS invalidates only its c
   await writeFile(path.join(root,'app.css'), '@import "./theme.css";');
   const theme = path.join(root,'theme.css');
   await writeFile(theme, '.a,.same{color:red}.b{color:blue}');
-  const opts = { render:true, screenshots:true, properties:['color'] };
+  const storageRoot = await fixture(t);
+  await writeFile(path.join(storageRoot,'holz.config.json'), JSON.stringify({sources:[]}));
+  const opts = { storageRoot, render:true, screenshots:true, properties:['color'] };
   const first = await audit(root, opts);
   const group = first.groups[0];
   assert.equal(group.variants.length, 2);
   const [a,b] = group.variants;
   assert.equal(a.styles.color,'rgb(255, 0, 0)');
   assert.deepEqual(a.usages.map(u=>u.line),[2,4]);
-  const image = path.join(root,b.usages[0].image);
+  await assert.rejects(access(path.join(root, '.holz')), {code:'ENOENT'});
+  const image = path.join(storageRoot,b.usages[0].image);
   assert.match(b.usages[0].image,/^\.holz\/cache\//);
   assert.equal((await readFile(image)).subarray(1,4).toString(),'PNG');
   assert.equal((await audit(root, opts)).cache.hits, 2);

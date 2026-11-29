@@ -32,7 +32,7 @@ const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png'
   '.woff2': 'font/woff2', '.html': 'text/html', '.htm': 'text/html', '.js': 'application/javascript' };
 const origin = 'http://holz-static.invalid';
 
-export async function rendered(browser, { root, file, source, route, settings, saveImage }) {
+export async function rendered(browser, { targetRoot, file, source, route, settings, saveImage }) {
   const page = await browser.newPage({ viewport: settings.viewport, serviceWorkers: 'block',
     javaScriptEnabled: !source, reducedMotion: 'reduce' });
   const dependencies = new Map();
@@ -47,7 +47,7 @@ export async function rendered(browser, { root, file, source, route, settings, s
         if (asset === file && request.request().isNavigationRequest()) {
           return await request.fulfill({ contentType: 'text/html; charset=utf-8', body: source.html });
         }
-        const full = inside(root, asset);
+        const full = inside(targetRoot, asset);
         dependencies.set(asset, null);
         if (await realpath(full) !== full) throw new Error('Symlink resource omitted: ' + asset);
         const body = await readFile(full);

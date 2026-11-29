@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
@@ -98,6 +98,58 @@ test('concept verifies capture and persists a linked baseline', async t => {
   assert.equal((await fetch(new URL(gallery.records.find(r => r.id === ref.id).thumbnail,a.url))).status,200);
 });
 let driver;
+
+test('once and user decisions stay in the review even with project-local storage', async t => {
+  const root = await fixture(t);
+  const received = [], remembered = [];
+  const a = await start(t,root,audit,{targetRoot:root,projectRoot:root,
+    onDecision:(record,lifetime) => received.push({record,lifetime}), remember:r => remembered.push(r)});
+  for (const lifetime of ['once','user']) {
+    const response = await a.post(await a.state(), {lifetime,scopeMode:'project'});
+    assert.equal(response.status,201);
+    const record = await response.json();
+    assert.deepEqual(received.at(-1),{record,lifetime});
+    assert.equal(record.scope[0].file,'editor.html');
+    assert.equal(record.exceptions[0].selector,'#save1');
+  }
+  assert.equal(remembered.length,1);
+  assert.equal(remembered[0].variantId,'ink');
+  assert.doesNotMatch(JSON.stringify(remembered), /editor\.html|#save|exceptions|scope/);
+  assert.equal((await a.state()).records.length,2);
+  assert.deepEqual(await readdir(join(root,'.holz')),['cache']);
+  assert.deepEqual(await readdir(join(root,'.holz/cache')),['save.png']);
+  assert.equal((await a.post(await a.state(),{lifetime:'forever'})).status,400);
+  assert.equal((await a.post(await a.state(),{lifetime:'user',action:'defer'})).status,400);
+});
+
+test('concept lifetimes verify storage captures and require consent to create a project', async t => {
+  const storage = await fixture(t), target = await mkdtemp(join(tmpdir(),'holz-target-'));
+  t.after(() => rm(target,{recursive:true,force:true}));
+  const remembered = [];
+  const a = await start(t,storage,direction(),{targetRoot:target,projectRoot:null,remember:r => remembered.push(r)});
+  const fields = {groupId:'board',variantId:sha(png),scopeMode:'concept'};
+  const receipt = await a.post(await a.state(),fields);
+  assert.equal((await receipt.json()).lifetime,'once');
+  for (const initIfMissing of [false,'true']) {
+    assert.equal((await a.post(await a.state(),{...fields,lifetime:'project',initIfMissing})).status,400);
+  }
+  assert.equal((await a.post(await a.state(),{...fields,lifetime:'user'})).status,201);
+  assert.doesNotMatch(JSON.stringify(remembered), /board\.html|\.png|fixture|links/);
+  assert.deepEqual(await readdir(target),[]);
+  const ref = (await a.state()).records.find(r => r.type === 'reference');
+  assert.deepEqual(Buffer.from(await (await fetch(new URL(ref.thumbnail,a.url))).arrayBuffer()),png);
+  assert.equal((await a.post(await a.state(),{...fields,lifetime:'project',initIfMissing:true})).status,201);
+  assert.equal((await a.state()).projectExists,true);
+  assert.deepEqual(JSON.parse(await readFile(join(target,'holz.config.json'),'utf8')),{});
+  assert.match(await readFile(join(target,'.holz/.gitignore'),'utf8'),/cache\/\nindex\.sqlite\*/);
+  assert.deepEqual(list(storage),[]);
+  await rm(join(storage,'.holz/cache/save.png'));
+  const b = await start(t,storage,{groups:[]},{targetRoot:target,projectRoot:target});
+  const gallery = (await b.state()).records;
+  const saved = gallery.find(r => r.type === 'reference');
+  assert.deepEqual(gallery.find(r => r.type === 'decision').links,[saved.id]);
+  assert.deepEqual(Buffer.from(await (await fetch(new URL(saved.thumbnail,b.url))).arrayBuffer()),png);
+});
 try { driver = createRequire(import.meta.url)(process.env.HOLZ_PLAYWRIGHT || 'playwright'); }
 catch (error) { if (process.env.HOLZ_PLAYWRIGHT || error.code !== 'MODULE_NOT_FOUND') throw error; }
 test('Playwright operates scoped review, impact, gallery and concept approval', {skip: !driver && 'Playwright is optional'}, async t => {
@@ -136,4 +188,32 @@ test('Playwright operates scoped review, impact, gallery and concept approval', 
   await page.getByRole('heading',{name:'Past decisions'}).waitFor();
   await page.locator('.card img').evaluate(i => i.decode());
   assert.deepEqual(errors,[]);
+});
+
+test('browser requires fresh initialization consent for a project direction', {skip:!driver}, async t => {
+  const storage = await fixture(t), target = await mkdtemp(join(tmpdir(),'holz-ui-target-'));
+  t.after(() => rm(target,{recursive:true,force:true}));
+  const a = await start(t,storage,direction(),{projectRoot:null,targetRoot:target});
+  const browser = await driver.chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE || undefined});
+  t.after(() => browser.close());
+  const page = await browser.newPage({viewport:{width:320,height:800}});
+  await page.goto(a.url);
+  const review = page.getByRole('button',{name:'Review impact'});
+  await review.click();
+  const lifetime = page.getByLabel('Save decision for'), consent = page.getByLabel('Initialize Holz in');
+  const confirm = page.getByRole('button',{name:'Confirm decision'});
+  assert.equal(await lifetime.inputValue(),'once');
+  await lifetime.selectOption('project');
+  assert(await confirm.isDisabled());
+  await consent.check();
+  await page.keyboard.press('Escape');
+  assert.deepEqual(await readdir(target),[]);
+  await review.click();
+  await lifetime.selectOption('project');
+  assert(await confirm.isDisabled());
+  await consent.check();
+  await confirm.click();
+  await page.getByRole('heading',{name:'Past decisions'}).waitFor();
+  await page.locator('.card img').evaluate(i => i.decode());
+  assert.equal(list(target).filter(r => r.type === 'decision').length,1);
 });
