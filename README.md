@@ -34,8 +34,6 @@ npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz guide "sim
 | Reuse a decision | `holz context "edit a saved component"` | Retrieve the component, its implementation, and the reasoning behind its treatment. |
 | Verify the change | `holz check --visual --a11y --run` | Check rendered treatments, accessibility, and configured interaction tests. |
 
-![Three Save buttons, with their current styles on the left and a shared clay treatment previewed on the right](docs/walkthrough/save-comparison.png)
-
 [Design workflow](docs/workflow.md) · [Illustrated Save-button walkthrough](docs/walkthrough/README.md)
 
 <details>
