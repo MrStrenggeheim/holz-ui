@@ -1,6 +1,10 @@
 <p align="center"><img src="brand/logo.png" alt="Holz Cross-stack mark" width="80" height="80"></p>
 <h1 align="center">holz-ui</h1>
-<p align="center">Give your coding agent UI/UX guidance, compare design options visually, and reuse the decisions you approve.</p>
+<p align="center">An agent-first UI/UX design framework.</p>
+
+A coding agent can use the Holz design skill from its first task.
+It starts with what someone needs to accomplish, uses design principles to choose the layout and interaction, then renders the result and tries the task.
+The skill covers flows, visual hierarchy, typography, spacing, accessibility, and recovery when something goes wrong.
 
 ## Install for your account
 
@@ -11,23 +15,23 @@ npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz install
 Requires Node 24 and read access to this repository.
 [Try a single task without installing](docs/anywhere.md#three-entry-points)
 
-## How it works
+## How an agent makes a design decision
 
-Suppose every toolbar action is equally prominent, and the primary action is hard to find.
+Suppose a writer wants to publish a draft, but **Publish** is one of nine equally prominent toolbar buttons.
 
 | Step | Command | In practice |
 | --- | --- | --- |
-| Identify the primary action | `holz guide "simplify this toolbar" --text` | Use the task and its most frequent action to decide what deserves a visible label. |
-| Compare two layouts | `holz concept toolbar compact.html expanded.html` | Have your agent render both options with the same controls. Pick the layout that makes the primary action easiest to find. |
-| Implement the choice | Your editor or coding agent | Apply the selected layout to the shared toolbar component. Keep secondary actions reachable by keyboard. |
-| Verify the result | `holz check --a11y --route http://localhost:3000/editor` | Scan the running editor for accessibility issues, then tab through the toolbar and try its secondary actions. |
+| Understand the task | `holz guide "toolbar hierarchy" --text` | The agent traces the route from editing to publication and identifies which actions the writer needs along the way. |
+| Choose a treatment | `holz context "toolbar actions"` | It gives Publish a visible label, groups related editing tools, and checks how other editors in the app handle secondary actions. |
+| Build the interaction | Agent edits the toolbar | It reuses the shared controls and makes the overflow menu return focus to its trigger when dismissed. |
+| Verify the decision | `holz check --a11y --route http://localhost:3000/editor` | It runs an accessibility scan, renders the narrow layout, and uses the keyboard to reach Publish and dismiss the menu. |
 
-## Choose what Holz remembers
+## When you want a say
 
-- **Use once.** Apply the choice to the current task. Your agent receives a decision it can verify.
-- **For me.** Save a personal preference that can guide the same decision in another project.
-- **For this project.** Keep the decision, its scope, and exceptions in the repository for the next contributor. Run `holz init` or initialize when you approve the choice.
+If two layouts serve the task equally well, your agent can show them side by side with `holz concept`.
+For an existing interface, `holz review` lets you compare variations already in use.
+Use your choice once, save it as a personal preference, or adopt it for a project with `holz init`.
 
 ## Documentation
 
-[CLI reference](docs/cli.md) · [Agent integration](docs/install.md) · [Design kit](docs/model.md) · [Reference gallery](docs/references.md) · [Rulebook and sources](docs/sources.md)
+[Design skill](integration/skills/holz-ui/SKILL.md) · [Rulebook and sources](docs/sources.md) · [CLI reference](docs/cli.md) · [Agent integration](docs/install.md) · [Design kit](docs/model.md) · [Reference gallery](docs/references.md)
