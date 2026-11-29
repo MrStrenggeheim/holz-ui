@@ -25,42 +25,26 @@ npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz guide "sim
 
 ## From first sketch to next feature
 
-| Step | In practice |
-| --- | --- |
-| **Set a direction** | Start with a product brief or inventory an existing UI. Compare up to three rendered concepts and approve a reference screen. |
-| **Review inconsistencies** | See variations of the same component together. Preview your choice across usages, then select where it applies. |
-| **Build on past decisions** | An agent searches by task and finds the component, its source, the relevant rules, and the reason behind a choice. |
-| **Check the change** | Run quick checks as you edit. Before handoff, compare screenshots, scan for accessibility issues, and run the project’s interaction tests. |
+| Step | Command | In practice |
+| --- | --- | --- |
+| Get design guidance | `holz guide "simplify this toolbar"` | Find principles and checks for the task at hand. |
+| Compare directions | `holz concept editor compact.html spacious.html` | See two or three designs with the same content and choose one. |
+| Resolve inconsistencies | `holz review` | Compare real usages side by side. Use a choice once, remember it personally, or adopt it for a project. |
+| Start project memory | `holz init` | Give the repository a shared record of components, rules, and approved screens. |
+| Reuse a decision | `holz context "edit a saved component"` | Retrieve the component, its implementation, and the reasoning behind its treatment. |
+| Verify the change | `holz check --visual --a11y --run` | Check rendered treatments, accessibility, and configured interaction tests. |
 
-[Design workflow](docs/workflow.md) · [Save-button walkthrough](docs/walkthrough/README.md)
-
-## Common commands
-
-| When you want to… | Run |
-| --- | --- |
-| Get a second opinion on a design | `holz guide "review the hierarchy of this form"` |
-| Choose between rendered alternatives | `holz concept editor compact.html spacious.html` |
-| Compare inconsistent controls | `holz review` or `holz review --route http://localhost:3000` |
-| Find existing decisions before an edit | `holz context "edit a saved component"` |
-| Give a project shared design memory | `holz init` in its repository |
-
-Guidance, audits, and visual choices work before project initialization.
-Use a choice once, remember it across projects, or adopt it for specific project usages.
-Static HTML discovery uses Python 3.
-Visual commands use Playwright and Chromium.
-[First-use walkthrough](docs/anywhere.md) · [Install and agent discovery](docs/install.md)
+[Design workflow](docs/workflow.md) · [Illustrated Save-button walkthrough](docs/walkthrough/README.md)
 
 <details>
-<summary>Explore the rest of the CLI</summary>
+<summary>More commands and setup details</summary>
 
-| Task | Commands |
-| --- | --- |
-| Inspect drift or try a sample | `holz audit --source`, `holz audit --render`, `holz demo DIR` |
-| Verify the implementation | `holz check --changed`, `holz check --visual --a11y --run`, or `holz check --decision -` with a one-off review receipt on stdin |
-| Maintain reference screens | `holz snapshot ID`, `holz compare`, `holz approve ID HASH`, `holz gallery` |
-| Build the project registry | `holz init --spec brief.md`, `holz inventory`, `holz put FILE`, `holz tokens FILE THEME_ID` |
-| Look up or reuse a record | `holz list TYPE`, `holz get ID`, `holz prefer ID` |
-| Connect an agent | `holz doctor` checks discovery. `holz mcp` serves tools over stdio. |
+- **First use.** Guidance and visual review work immediately. Static HTML discovery uses Python 3. Rendering uses Playwright and Chromium. [First-use guide](docs/anywhere.md)
+- **Audit an app.** Use `holz audit --source` for a quick inventory or `holz review --route http://localhost:3000` for a running page. Try `holz demo DIR` for a sample project.
+- **Check while editing.** Run `holz check --changed` for quick checks or pass a one-off decision to `holz check --decision -` on stdin.
+- **Maintain references.** Capture with `holz snapshot ID`, inspect with `holz compare`, then accept with `holz approve ID HASH`. Browse approved screens with `holz gallery`.
+- **Manage records.** Start from a brief with `holz init --spec brief.md`. Use `inventory`, `put`, and `tokens` to populate the registry, `list` and `get` to browse it, and `prefer` to reuse an adopted choice across projects.
+- **Connect an agent.** Check discovery with `holz doctor` or serve tools over stdio with `holz mcp`. [Installation guide](docs/install.md)
 
 </details>
 
