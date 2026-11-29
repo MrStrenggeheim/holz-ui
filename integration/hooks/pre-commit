@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+if [ -f holz.config.json ]; then
+  if [ -x ./node_modules/.bin/holz ]; then exec ./node_modules/.bin/holz check --changed; fi
+  exec holz check --changed
+fi

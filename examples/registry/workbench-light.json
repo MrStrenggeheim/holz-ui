@@ -1,0 +1,14 @@
+{
+  "id": "workbench-light",
+  "type": "theme",
+  "title": "Workbench light palette",
+  "body": "The fixture pairs the notebook action with a warm page background.",
+  "values": {
+    "page-background": "#f7f5ef",
+    "save-surface": "#823f31"
+  },
+  "links": [
+    "save-surface",
+    "workbench-rest"
+  ]
+}

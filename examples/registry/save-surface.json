@@ -1,0 +1,8 @@
+{
+  "id": "save-surface",
+  "type": "token",
+  "title": "Notebook action background",
+  "role": "Background of the notebook Save action",
+  "value": "#823f31",
+  "body": "The .clay selector currently uses this color as a literal."
+}

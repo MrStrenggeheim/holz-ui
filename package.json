@@ -1,0 +1,37 @@
+{
+  "name": "holz-ui",
+  "version": "0.1.0",
+  "description": "The agentic UI framework for consistent iteration",
+  "type": "module",
+  "bin": {
+    "holz": "bin/holz.mjs"
+  },
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "files": [
+    "bin",
+    "lib",
+    "adapters",
+    "review",
+    "data",
+    "schemas",
+    "brand",
+    "integration",
+    "examples",
+    "docs",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/MrStrenggeheim/holz-ui.git"
+  },
+  "optionalDependencies": {
+    "axe-core": "^4.14.1",
+    "playwright": "^1.55.0"
+  },
+  "private": true
+}

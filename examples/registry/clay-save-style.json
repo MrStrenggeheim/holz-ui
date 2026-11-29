@@ -1,0 +1,12 @@
+{
+  "id": "clay-save-style",
+  "type": "style",
+  "title": "Notebook Save treatment",
+  "selector": ".clay",
+  "body": "The notebook example uses white text on a clay fill, a 7px corner radius and 8px by 16px padding.",
+  "scope": "Notebook only. Diagram and Template demonstrate alternatives.",
+  "links": [
+    "save-surface",
+    "workbench-rest"
+  ]
+}

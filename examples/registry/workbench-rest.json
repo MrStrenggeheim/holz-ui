@@ -1,0 +1,10 @@
+{
+  "id": "workbench-rest",
+  "type": "reference",
+  "title": "Three editor actions at rest",
+  "fixture": "examples/workbench/index.html",
+  "body": "The static Workbench shows the clay, ink and plain alternatives side by side.",
+  "links": [
+    "workbench-concept"
+  ]
+}

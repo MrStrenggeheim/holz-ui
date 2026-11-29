@@ -1,0 +1,9 @@
+{
+  "id": "workbench-concept",
+  "type": "concept",
+  "title": "Recognize Save across editors",
+  "body": "A user moving between Notebook, Diagram and Template should recognize the same action and know which document it affects.",
+  "links": [
+    "editor-save-pattern"
+  ]
+}

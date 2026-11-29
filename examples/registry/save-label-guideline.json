@@ -1,0 +1,12 @@
+{
+  "id": "save-label-guideline",
+  "type": "guideline",
+  "title": "Name the document in the Save label",
+  "scope": "Views with several independently editable documents",
+  "body": "Read the control labels without their section headings. Each should still identify its destination.",
+  "do": "Save diagram",
+  "dont": "Save",
+  "links": [
+    "editor-save-control"
+  ]
+}

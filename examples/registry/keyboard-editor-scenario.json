@@ -1,0 +1,17 @@
+{
+  "id": "keyboard-editor-scenario",
+  "type": "scenario",
+  "title": "Find the Diagram action by keyboard",
+  "files": [
+    "examples/workbench/index.html"
+  ],
+  "steps": [
+    "Open the fixture in a fresh tab with keyboard navigation enabled.",
+    "Press Tab to reach Save notebook, then Tab again."
+  ],
+  "expected": "Focus is visible on Save diagram. Pressing Shift+Tab returns focus to Save notebook.",
+  "links": [
+    "editor-save-pattern",
+    "workbench-rest"
+  ]
+}

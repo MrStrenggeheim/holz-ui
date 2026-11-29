@@ -1,0 +1,33 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {mkdtempSync,writeFileSync,readFileSync,rmSync,mkdirSync,existsSync} from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {init,put} from '../lib/store.mjs';
+import {installAgent,linkUserSkill} from '../lib/install.mjs';
+
+test('prompt hook retrieves scoped guidance and skips unrelated directories',t=>{
+  const root=mkdtempSync(path.join(os.tmpdir(),'holz-hook-'));
+  t.after(()=>rmSync(root,{force:true,recursive:true}));
+  const shim=path.join(root,'node_modules/.bin');
+  mkdirSync(shim,{recursive:true});
+  const cli=fileURLToPath(new URL('../bin/holz.mjs',import.meta.url));
+  writeFileSync(path.join(shim,'holz'),'#!/bin/sh\nexec node "'+cli+'" "$@"\n',{mode:0o755});
+  const hook=fileURLToPath(new URL('../integration/claude/hooks/event.mjs',import.meta.url));
+  const prompt=()=>spawnSync(process.execPath,[hook,'context'],{encoding:'utf8',input:JSON.stringify({cwd:root,prompt:'Reticulate splines'})});
+  assert.equal(prompt().stdout,'');
+  init(root);
+  put(root,{id:'splines',type:'pattern',title:'Reticulate splines',body:'Use the spline editor.'});
+  const run=prompt();
+  assert.equal(run.status,0,run.stderr);
+  assert.match(JSON.parse(run.stdout).hookSpecificOutput.additionalContext,/Use the spline editor/);
+  writeFileSync(path.join(root,'AGENTS.md'),'Keep the scientist workflow.\n');
+  installAgent(root);installAgent(root);
+  const contents=readFileSync(path.join(root,'AGENTS.md'),'utf8');
+  assert(contents.startsWith('Keep the scientist workflow.'));
+  assert.equal(contents.split('<!-- holz-ui:start -->').length,2);
+  linkUserSkill(root,shim);
+  assert(existsSync(path.join(root,'.agents/skills/holz-ui/holz')));
+});

@@ -1,0 +1,10 @@
+{
+  "id": "editor-save-pattern",
+  "type": "pattern",
+  "title": "Place a named Save action inside each editor",
+  "body": "Keep each action in the section for the item it affects. Pair the verb with the item name so the label also makes sense outside its section.",
+  "links": [
+    "editor-save-control",
+    "save-label-guideline"
+  ]
+}

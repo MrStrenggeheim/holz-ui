@@ -1,0 +1,17 @@
+{
+  "id": "editor-save-control",
+  "type": "component",
+  "title": "Editor Save button",
+  "file": "examples/workbench/index.html",
+  "selector": "button[data-holz-role=\"save\"]",
+  "role": "save",
+  "nativeRole": "button",
+  "states": {
+    "rest": "The visible label names the editor’s document.",
+    "focus": "Keyboard focus uses the browser’s native indicator."
+  },
+  "links": [
+    "clay-save-style",
+    "workbench-rest"
+  ]
+}

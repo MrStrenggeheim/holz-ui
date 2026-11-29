@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Holz record",
+  "type": "object",
+  "required": ["id", "type", "title"],
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,127}(?![\\s\\S])" }
+  },
+  "properties": {
+    "id": { "$ref": "#/$defs/id" },
+    "type": { "enum": ["concept", "component", "rule", "token", "theme", "pattern", "scenario", "reference", "decision", "style", "guideline"] },
+    "title": { "type": "string", "pattern": "\\S" },
+    "links": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true }
+  },
+  "additionalProperties": true
+}
