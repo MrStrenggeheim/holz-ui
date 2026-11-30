@@ -9,7 +9,7 @@ The skill covers flows, visual hierarchy, typography, spacing, accessibility, an
 ## Install for your account
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.0 -- holz install
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.1.1 -- holz install
 ```
 
 Requires Node 24 and read access to this repository.
