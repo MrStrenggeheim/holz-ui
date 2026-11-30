@@ -2,7 +2,7 @@
 
 | Command | Input | Failure condition |
 |---|---|---|
-| `holz check --changed` | Registry links, component files, Git changed paths | Missing link or source, or enforced forbidden literal |
+| `holz check --changed` | Registry links, component files, scenario wiring, Git changed paths | Missing link, source, or executable scenario, or enforced forbidden literal |
 | `holz check --visual` | Rendered component usages and approved reference fixtures | Active decision violated or approved PNG digest changed |
 | `holz check --a11y` | Configured fixtures and reference states | axe-core finds an applicable WCAG A or AA violation |
 | `holz check --run` | Project scenario records with a command array | The command fails or times out |
@@ -17,6 +17,15 @@ For an executable journey, save a record such as `{"id":"delete-recovery","type"
 Commands run with the current user's permissions only when the caller opts into `--run`.
 Run reviewed project commands in CI.
 An empty files list runs on every requested scenario pass.
+
+For a project rule with an executable check, set `"check":{"kind":"scenario","id":"delete-recovery"}`.
+The quick check verifies that the named project scenario has a command.
+With `--changed --run`, Holz runs a scenario once when its declared files, its record, or a linked rule or component changes.
+Use `--run` on a clean CI checkout to run all registered scenarios.
+
+The JSON `coverage` field reports scenario runs, verified treatments and baseline comparisons.
+A saved treatment with no matching rendered usage produces a warning.
+A supplied review receipt with no matching displayed usage fails the check.
 
 To wire your existing Git pre-commit hook, call the installed CLI with `holz check --changed`.
 A sample is included in `integration/hooks/pre-commit`.

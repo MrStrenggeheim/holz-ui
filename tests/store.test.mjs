@@ -113,9 +113,7 @@ test('default init ignores project-local rules and preserves existing preference
   const result = init(root, { config: { theme: 'print' } });
   assert.deepEqual(result, { sources: ['.'], theme: 'print' });
   assert.equal(existsSync(process.env.XDG_CONFIG_HOME), false);
-  const packaged = new URL('../data/rules.json', import.meta.url);
-  const defaults = existsSync(packaged) ? JSON.parse(readFileSync(packaged, 'utf8')) : [];
-  assert.deepEqual(list(root).map(r => r.id), defaults.map(r => r.id).sort());
+  assert.deepEqual(list(root), []);
 });
 
 test('fresh processes retrieve actionable fields and a linked component under a full hit budget', t => {

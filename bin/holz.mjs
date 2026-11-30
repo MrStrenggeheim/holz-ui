@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
-import {isDeepStrictEqual,parseArgs} from 'node:util';
+import {parseArgs} from 'node:util';
 import {findProject,temporaryStorage} from '../lib/workspace.mjs';
 
 const help = `holz-ui · Design guidance anywhere, project memory on demand
@@ -63,8 +63,7 @@ async function run() {
   }
   if(cmd==='init'){
     await initialize(base);
-    const {inventory}=await import('../lib/inventory.mjs');
-    output({root:base,...await inventory(base)});return;
+    output({root:base});return;
   }
   if(cmd==='demo'){
     if(!args[0]) throw Error('Supply a new demo directory');
@@ -101,14 +100,13 @@ async function run() {
       ...(values.source?{sourceOnly:true}:{}),...(values.render?{mode:'computed',screenshots:true}:{}),...extra});
   }
   if(cmd==='list' || cmd==='get'){
-    const visible=new Map();
-    for(const [origin,records] of [['default',bundledGuidance()],['user',preferences()],['project',project?list(root):[]]]){
-      for(const record of records) {
-        const prior=visible.get(record.id);
-        if(prior && isDeepStrictEqual(prior.record,record)) continue;
-        visible.set(record.id,{record,origin});
-      }
-    }
+    const {effectiveRegistry}=await import('../lib/registry.mjs');
+    const visible=new Map(bundledGuidance().filter(record=>record.type==='method')
+      .map(record=>[record.id,{record,origin:'default'}]));
+    const entries=effectiveRegistry(project);
+    for(const entry of entries.filter(item=>item.origin==='default')) visible.set(entry.record.id,entry);
+    for(const record of preferences()) visible.set(record.id,{record,origin:'user'});
+    for(const entry of entries.filter(item=>item.origin==='project')) visible.set(entry.record.id,entry);
     if(cmd==='list') output([...visible.values()].filter(({record})=>!args[0] || record.type===args[0]).map(({record,origin})=>({...record,origin})));
     else {const r=visible.get(args[0]);if(!r)throw Error('Unknown record '+args[0]);output({...r.record,origin:r.origin});}
     return;
@@ -155,6 +153,7 @@ async function run() {
     if(project && values.visual){
       for(const ref of list(root).filter(r=>r.type==='reference' && r.fixture && r.hash)) result.references.push(await snapshot(root,ref.id));
     }
+    result.coverage.visual.baselinesCompared=result.references.filter(ref=>typeof ref.match==='boolean').length;
     for(const ref of result.references.filter(r=>r.match===false))result.findings.push({id:ref.id,severity:'error',message:'Reference image changed',file:ref.image});
     result.ok=!result.findings.some(f=>f.severity==='error');
     if(!project && !values.a11y && !decisions.length)result.note='No project rules or session decision selected. Use --a11y, --decision, or holz audit.';

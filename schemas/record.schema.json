@@ -10,7 +10,12 @@
     "id": { "$ref": "#/$defs/id" },
     "type": { "enum": ["concept", "component", "rule", "token", "theme", "pattern", "scenario", "reference", "decision", "style", "guideline"] },
     "title": { "type": "string", "pattern": "\\S" },
-    "links": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true }
+    "links": { "type": "array", "items": { "$ref": "#/$defs/id" }, "uniqueItems": true },
+    "check": {
+      "type": "object",
+      "if": { "properties": { "kind": { "const": "scenario" } }, "required": ["kind"] },
+      "then": { "properties": { "id": { "$ref": "#/$defs/id" } }, "required": ["id"] }
+    }
   },
   "additionalProperties": true
 }

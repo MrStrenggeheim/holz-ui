@@ -66,6 +66,23 @@ test('an empty directory can retrieve guidance and inventory source without init
   assert.equal(fs.existsSync(env.XDG_CONFIG_HOME),false);
 });
 
+test('initialization uses bundled rules and inventory leaves authored records alone',t=>{
+  const {make,run}=workspace(t), root=make('registry');
+  run(root,['init','--no-agent']);
+  const records=path.join(root,'.holz','records');
+  assert.deepEqual(fs.readdirSync(records),[]);
+  assert.equal(run(root,['get','keyboard-task']).origin,'default');
+  assert(run(root,['inventory']).components.length>0);
+  assert.deepEqual(fs.readdirSync(records),[]);
+  const override={id:'keyboard-task',type:'rule',title:'Keyboard task for editors'};
+  fs.writeFileSync(path.join(records,'keyboard-task.json'),JSON.stringify(override));
+  const expected={...override,origin:'project'};
+  assert.deepEqual(run(root,['get','keyboard-task']),expected);
+  assert.deepEqual(run(root,['list','rule']).filter(rule=>rule.id==='keyboard-task'),[expected]);
+  assert.deepEqual(run(root,['context','keyboard task','--limit','1']).map(({id,origin})=>[id,origin]),
+    [['keyboard-task','project']]);
+});
+
 test('one review verifies a throwaway choice, shares a preference and applies a scoped project override',
   {skip:!playwright(process.cwd()),timeout:45000},async t=>{
     const {env,make,run}=workspace(t), root=make('first'), next=make('second');

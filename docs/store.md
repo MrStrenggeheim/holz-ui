@@ -5,7 +5,7 @@ Each project owns its JSON records and a rebuildable SQLite FTS5 index.
 
 | Function | Result and behavior |
 | --- | --- |
-| `init(root, options = {})` | Creates missing project files, seeds rules and returns the effective config. |
+| `init(root, options = {})` | Creates missing project files and returns the effective config. |
 | `config(root)` | Returns a fresh object merging built-in defaults, user preferences and project settings, in increasing priority. |
 | `validate(record)` | Returns the record on success and throws a `TypeError` for invalid required fields or links. |
 | `put(root, record)` | Creates or replaces one complete record atomically and returns its JSON representation. |
@@ -21,10 +21,15 @@ Project initialization writes only inside the project.
 It creates `holz.config.json` with project overrides in `options.config`. An empty object inherits user defaults.
 Configuration merges by top-level key, so a project can replace the entire `sources` array.
 
-Initialization reads the package's `data/rules.json` array when present.
-Pass `options.rulesFile` to select another rulebook explicitly.
-A repeated initialization adds missing seed IDs and preserves existing record files and project settings.
-Use `put` for intentional edits.
+The CLI and checker resolve defaults directly from the bundled `data/rules.json`.
+A project can override a rule by saving a record with the same ID.
+Existing copies that exactly match the bundled rule are treated as defaults.
+The library still accepts an explicit `options.rulesFile` to seed a custom set of records.
+Repeated initialization preserves existing record files and project settings.
+
+`holz inventory` returns current observations from source.
+Use `holz put` to retain a named component record when it provides an anchor for guidance or a decision.
+Legacy generated observations stay available by ID for projects that linked to them.
 
 ## Record schema
 
@@ -40,6 +45,12 @@ Each record lives at `.holz/records/<id>.json`, with the same ID in its filename
 | Other fields | Optional JSON values preserved by the store. |
 
 ## Context lookup
+
+The CLI prioritizes exact project names, aliases, source paths and selectors.
+Related rules, patterns, decisions and scenario checks can appear through record links.
+It reads a full record when the cached preview is marked truncated.
+
+### Low-level store lookup
 
 For example, `context(root, 'button spacing', 4)` searches for either word.
 Lookup treats punctuation as separators and searches IDs, titles, types and nested field values.
