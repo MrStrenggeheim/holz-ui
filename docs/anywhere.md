@@ -17,7 +17,7 @@ Agents with file access can read the [portable method](../integration/skills/hol
 Package-runner example for accounts with read access to the private GitHub repository:
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.1.1 -- holz guide "simplify a toolbar"
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.1 -- holz guide "simplify a toolbar"
 ```
 
 Use the same prefix with `holz install` for regular use.

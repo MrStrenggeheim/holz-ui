@@ -3,6 +3,32 @@
 Start with `holz guide "simplify this toolbar" --text` in any directory.
 Run `holz init` when you want to keep shared project decisions.
 
+## Existing apps
+
+Start from the URL users normally open and include a populated page.
+Run `holz init --route LANDING_URL --route POPULATED_URL` to initialize and measure.
+New projects retain those routes in their config. In an existing project explicit routes apply to this invocation.
+Keep durable routes and representative interaction states in `holz.config.json`.
+
+| Phase | Evidence |
+| --- | --- |
+| Audited | Named routes, widths, themes and interaction states with measurements and gaps |
+| Specified | An explicit adoption, exception or deferral bound to a measured scope |
+| Verified | A new observation of the approved relationship with the outcome and previous measurements |
+
+Use `holz refactor --text` for a grouped reading view, or `--evidence` for all measured relationships and control states.
+Show the user the compared elements, their measurements and the proposed change.
+Use `holz refactor --capture ID` for a visual example.
+Compare two layout fixtures at the same size with `holz concept comparison A.html B.html --viewport 390x844`.
+When the user chooses the treatment and scope, run `holz refactor ID adopt`, `exception` or `defer`.
+Use `--reason "…"` to preserve the intended treatment or rationale.
+Apply approved edits in the owning component and rerun `holz refactor`.
+An absent measurement needs investigation before it can establish conformance.
+
+Prefer tests that exercise a real behavior, integration or safety boundary.
+A design measurement becomes a regression check when it expresses a reusable relationship, such as a child remaining distinguishable on a hovered parent.
+Extend an existing test file for the area. Keep cosmetic preferences in measured project decisions.
+
 | When | Action | Outcome |
 | --- | --- | --- |
 | Starting from a specification | Render two or three alternatives on the same content and run `holz concept`. | An explicit choice of design direction |

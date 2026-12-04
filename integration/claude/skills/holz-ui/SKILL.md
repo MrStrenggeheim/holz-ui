@@ -5,6 +5,27 @@ description: Design, implement, critique and verify interface changes using Holz
 
 # Design a change someone can verify
 
+## Initializing or refactoring an existing app
+
+1. Start with `holz init --route LANDING --route POPULATED` and inspect the coverage.
+   Include representative mobile and desktop widths, themes, and safe fixtures for menus, search and interrupted tasks.
+   Name routes or states that remain unmeasured.
+2. Read the `holz refactor` queue before proposing any edit.
+   Compare controls sharing a job, neighboring layout bands, and nested interactions against the surrounding surface.
+   Show measured values, the affected surfaces and the practical consequence.
+   Check existing decisions for deliberate exceptions.
+3. Use `holz refactor --capture ID` for a representative view when measurements need context.
+   Compare layout alternatives at the same width, content and state using `holz concept`.
+4. Ask the owner which identified scope to unify, keep as an exception or defer.
+   Record their explicit choice with `holz refactor ID adopt|exception|defer`.
+   Leave unanswered items open. Approval covers only the named scope.
+5. Implement the accepted scope and rerun the measurement.
+   Report the measured before and after, gaps and unresolved candidates.
+
+Prefer executable relationships and real task outcomes when choosing regression coverage.
+Extend the existing test for the area when a failure could break core functionality, safety or an integration contract.
+Avoid assertions about UI copy, CSS literals, constants, configuration and mocks that echo their input.
+
 1. Describe one person's starting situation, the decision they face and the result they must recognize.
    Write a second ending for an interrupted or unsuccessful attempt.
 2. Inspect the current screen, its implementation and another caller of the same component.

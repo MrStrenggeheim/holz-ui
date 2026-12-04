@@ -2,14 +2,24 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { readFile, realpath } from 'node:fs/promises';
-import { inside } from '../lib/files.mjs';
+import { inside, sourceFiles } from '../lib/files.mjs';
 import { describe, identity } from './source.mjs';
+import { readRoute } from './read-route.mjs';
 
 export function playwright(root) {
   const local = createRequire(path.join(root, 'package.json'));
   const framework = createRequire(import.meta.url);
   const override = process.env.HOLZ_PLAYWRIGHT;
-  for (const resolver of [local, framework]) {
+  function* resolvers() {
+    yield local;
+    if (!override) {
+      for (const manifest of sourceFiles(root, ['.'], file => path.basename(file) === 'package.json')) {
+        if (manifest !== 'package.json') yield createRequire(path.join(root, manifest));
+      }
+    }
+    yield framework;
+  }
+  for (const resolver of resolvers()) {
     let entry;
     try { entry = resolver.resolve(override || 'playwright'); }
     catch (error) {
@@ -32,8 +42,8 @@ const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png'
   '.woff2': 'font/woff2', '.html': 'text/html', '.htm': 'text/html', '.js': 'application/javascript' };
 const origin = 'http://holz-static.invalid';
 
-export async function rendered(browser, { targetRoot, file, source, route, settings, saveImage }) {
-  const page = await browser.newPage({ viewport: settings.viewport, serviceWorkers: 'block',
+export async function rendered(browser, { targetRoot, file, source, route, settings, saveImage, inspect, onRoute, collectRows = true }) {
+  const page = await browser.newPage({ viewport: settings.viewport, colorScheme: settings.theme, serviceWorkers: 'block',
     javaScriptEnabled: !source, reducedMotion: 'reduce' });
   const dependencies = new Map();
   const warnings = new Set();
@@ -58,10 +68,16 @@ export async function rendered(browser, { targetRoot, file, source, route, setti
         await request.abort();
       }
     });
-    const response = await page.goto(url, { timeout: settings.timeout });
-    if (!response?.ok()) throw new Error('Could not render ' + url + ' (HTTP ' + response?.status() + ')');
+    const response = inspect && !source ? await readRoute(page, url, settings.timeout, warnings, settings.readResponses)
+      : await page.goto(url, { timeout: settings.timeout });
+    onRoute?.(file ?? page.url());
+    if (!response?.ok()) throw new Error('Could not render ' + page.url() + ' (HTTP ' + response?.status() + ')');
     if (route?.waitFor) await page.locator(route.waitFor).first().waitFor({ timeout: settings.timeout });
-    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.waitForFunction(() => document.fonts.status === 'loaded', null, { timeout: settings.timeout });
+    if (!collectRows) {
+      await inspect(page);
+      return { rows: [], dependencies: [...dependencies], warnings: [...warnings] };
+    }
     const elements = await page.evaluateHandle(() => Array.from(document.querySelectorAll('body *')));
     const samples = await elements.evaluate((nodes, { marker, properties }) => nodes.flatMap((el, index) => {
       if (!el.getClientRects().length) return [];
@@ -87,6 +103,7 @@ export async function rendered(browser, { targetRoot, file, source, route, setti
       }
       rows.push({ ...descriptor, styles: sample.styles, usage, evidence: 'computed' });
     }
+    if (inspect) await inspect(page);
     return { rows, dependencies: [...dependencies], warnings: [...warnings] };
   } finally { await page.close(); }
 }

@@ -8,6 +8,9 @@ Use `holz help` for the command list and `--root DIR` to work in a different dir
 | Install or inspect agent discovery | `holz install`, `holz doctor` |
 | Retrieve guidance or scoped decisions | `holz guide "task" --text`, `holz context "task"` |
 | Compare existing components | `holz audit --source`, `holz audit --render`, `holz review` |
+| Measure an existing app and start its decision queue | `holz init --route LANDING_URL --route POPULATED_URL` |
+| Inspect candidates and capture one measured scope | `holz refactor`, `holz refactor --capture ID` |
+| Save the owner’s decision after review | `holz refactor ID adopt\|exception\|defer` |
 | Review a running app | `holz review --route http://localhost:3000/editor` |
 | Compare design directions | `holz concept ID A.html B.html [C.html]` |
 | Verify a one-off decision | `holz check --decision -` with its JSON receipt on stdin |

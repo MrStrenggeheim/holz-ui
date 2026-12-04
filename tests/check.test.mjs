@@ -4,8 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {init,put} from '../lib/store.mjs';
+import {init,list,put} from '../lib/store.mjs';
 import {check} from '../lib/check.mjs';
+import {decide,reviewQueue} from '../lib/relationship-decisions.mjs';
 function fixture(t) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'holz-check-'));
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}));
@@ -75,4 +76,72 @@ test('a saved adoption whose usages disappeared reports unverified visual covera
   assert.equal(result.coverage.visual.projectDecisionsChecked,0);
   assert.equal(result.coverage.visual.unverifiedProjectDecisions,1);
   assert.deepEqual(result.findings.map(({id,severity})=>[id,severity]),[['saved','warning']]);
+});
+
+const relationship = {rule:'align-edges', selectors:['#dock','#popup'], measurements:{left:[10,16]}};
+function relationshipAudit(sample = {}) {
+  return {groups:[], relationships:[{route:'/edit', state:'open', viewport:{width:800,height:600},
+    theme:'light', findings:[relationship], observations:[relationship], gaps:[], ...sample}]};
+}
+
+test('relationship review is read-only and records one explicit choice at a time', async t=>{
+  const root = fixture(t);
+  const other = {...relationship, selectors:['#dock','#toolbar']};
+  const audit = relationshipAudit({findings:[relationship, other]});
+  const queue = reviewQueue(root, audit).queue;
+  assert.deepEqual(reviewQueue(undefined, audit).queue, queue);
+  const {id} = queue.find(item => item.scope.selectors.includes('#popup'));
+  for (const invalid of ['*', '../rule', [id], {id}])
+    assert.throws(() => decide(root, audit, invalid, 'adopt'));
+  assert.throws(() => decide(root, audit, id, 'approve'));
+  assert.throws(() => decide(root, relationshipAudit({findings:[]}), id, 'exception'));
+  assert.deepEqual(list(root), []);
+  for (const action of ['adopt','exception','defer']) {
+    const saved = decide(root, audit, id, action);
+    assert.deepEqual(list(root), [saved]);
+    const report = reviewQueue(root, audit);
+    assert.equal(report.decisions[0].action, action);
+    assert.equal(report.decisions[0].status, action === 'adopt' ? 'violated' : action);
+    assert.equal(report.queue.find(item => item.id !== id).action, undefined);
+    assert.equal(report.coverage.fulfilled, 0);
+    assert.deepEqual((await check(root,{auditResult:audit})).findings, []);
+  }
+});
+
+test('adoption follows exact scope through remeasurement, missing evidence and recurrence', t=>{
+  const root = fixture(t);
+  const audit = relationshipAudit();
+  const [{id}] = reviewQueue(root, audit).queue;
+  decide(root, audit, id, 'adopt');
+  const observation = {...relationship, selectors:[...relationship.selectors].reverse(), measurements:{left:[16,16]}};
+  const status = sample => reviewQueue(root, relationshipAudit({findings:[], observations:[observation], ...sample})).decisions[0].status;
+  assert.equal(status({viewport:{height:600,width:800}}), 'fulfilled');
+  for (const change of [{route:'/view'}, {state:'closed'}, {theme:'dark'}, {viewport:{width:801,height:600}},
+    {observations:[{...observation, rule:'align-bottom'}]}, {observations:[{...observation, selectors:['#other','#dock']}]},
+    {observations:[]}, {observations:[{...observation, measurements:{}}]}, {gaps:[{rule:relationship.rule}]}])
+    assert.equal(status(change), 'unverified');
+  assert.equal(reviewQueue(root, {relationships:[]}).coverage.unverified, 1);
+  const recurring = relationshipAudit({findings:[{...observation, measurements:{left:[14,21]}}]});
+  const result = reviewQueue(root, recurring);
+  assert.equal(result.queue[0].id, id);
+  assert.equal(result.coverage.violated, 1);
+  const [before] = list(root);
+  assert.deepEqual(decide(root, recurring, id, 'adopt'), before);
+  assert.deepEqual(result.decisions[0].recordedMeasurements, relationship.measurements);
+  assert.deepEqual(result.decisions[0].currentMeasurements, {left:[14,21]});
+  assert.equal(status({observations:[{...observation, passes:false}]}), 'violated');
+  assert.equal(reviewQueue(root, {relationships:[]}).decisions[0].currentMeasurements, null);
+});
+
+test('review prioritizes actionable hover failures and preserves parent and child roles', t=>{
+  const root = fixture(t);
+  const hover = {...relationship, rule:'nested-interactive-hover'};
+  const audit = relationshipAudit({findings:[relationship, hover]});
+  const [first, second] = reviewQueue(root, audit).queue;
+  assert.equal(first.scope.rule, hover.rule);
+  decide(root, audit, first.id, 'adopt');
+  const reversed = {...hover, selectors:[...hover.selectors].reverse()};
+  assert.equal(reviewQueue(root, relationshipAudit({findings:[], observations:[reversed]})).coverage.unverified, 1);
+  decide(root, audit, first.id, 'exception');
+  assert.equal(reviewQueue(root, audit).queue[0].id, second.id);
 });

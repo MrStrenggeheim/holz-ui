@@ -3,7 +3,7 @@
 Install the release with Node.js 24 or later.
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.1.1 -- holz install
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.1 -- holz install
 ```
 
 From an already fetched checkout or unpacked package, use the same installer directly.

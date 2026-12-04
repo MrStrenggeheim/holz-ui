@@ -58,7 +58,8 @@ async function client(t, installed = false) {
 test('stdio negotiation, schemas, errors, guidance, audit and verification', {timeout: 30000}, async t => {
   const {project, child, request, response, call} = await client(t);
   const list = await request('tools/list');
-  assert.deepEqual(list.result.tools.map(tool => tool.name), ['guide','context','audit','review','concept','decisions','close_review','check']);
+  const advertised = new Set(list.result.tools.map(tool => tool.name));
+  assert(advertised.has('init') && advertised.has('refactor'));
   child.stdin.write('malformed\n');
   assert.equal((await response()).error.code, -32700);
   assert.equal((await request('tools/call', {name: 'concept', arguments: {files: []}})).error.code, -32602);
@@ -71,6 +72,12 @@ test('stdio negotiation, schemas, errors, guidance, audit and verification', {ti
   assert(Array.isArray((await call('audit', {source: true})).groups));
   assert.equal((await call('check')).ok, true);
   assert(!fs.existsSync(path.join(project, '.holz')));
+  await call('init', {});
+  const empty = await call('refactor', {});
+  assert.deepEqual(empty.queue, []);
+  const unknown = await request('tools/call', {name:'refactor', arguments:{id:'missing',action:'adopt'}});
+  assert(unknown.result?.isError || unknown.error);
+  assert.deepEqual(fs.readdirSync(path.join(project,'.holz','records')), []);
 });
 
 test('interactive sessions return live URLs, stream choices, verify receipts and close on EOF',

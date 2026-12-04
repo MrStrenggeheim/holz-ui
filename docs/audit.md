@@ -30,7 +30,8 @@ The default is `["."]`.
 Static HTML indexing uses Python 3's standard-library HTML parser to locate opening tags.
 
 The default `mode: "auto"` uses Chromium when Playwright resolves.
-Holz searches the audited project's Node dependencies, then the framework's dependencies.
+Holz resolves Playwright from the project root, then from nested project package manifests, then from the framework.
+Source and manifest discovery skip dependency directories, symlink entries, build outputs, coverage and browser-test reports.
 Set `HOLZ_PLAYWRIGHT` to the absolute path of an installed Playwright package directory to select a particular installation.
 Install Chromium for that Playwright version with its `playwright install chromium` command, or point `CHROMIUM_EXECUTABLE` at a compatible installed executable.
 
@@ -82,6 +83,73 @@ The caller starts the project server.
 Each route opens in a fresh browser context, runs page scripts, waits for page load, the optional visible selector and document fonts, then measures the DOM.
 Set `sources: []` to audit routes alone.
 The default navigation, selector and screenshot timeout is 15000 milliseconds, configurable as `timeout`.
+
+## Relationship measurements
+
+Set `relationships: true` to add `relationships` and `coverage` to the audit result.
+Each sample has `{ route, state, viewport, theme, findings, observations, gaps }`.
+Live samples identify the final absolute URL after redirects.
+Static samples identify the project-relative HTML file.
+Each measurement runs in a fresh context.
+The first viewport and theme of each route's baseline state also supply the ordinary variant groups.
+Relationship measurements always run fresh and skip per-element captures.
+
+```js
+const report = await audit(root, {
+  relationships: true,
+  baseURL: 'http://127.0.0.1:5173/',
+  routes: [{
+    path: '/fixtures/editor/42',
+    state: 'populated',
+    waitFor: '[data-editor-ready]',
+    states: [{
+      name: 'menu-open',
+      steps: [{ action: 'click', selector: '#open-menu' }],
+      waitFor: '#editor-menu'
+    }]
+  }],
+  viewports: [{ width: 1280, height: 800 }, { width: 390, height: 844 }],
+  themes: ['light', 'dark'],
+  maxDiscoveredRoutes: 2
+});
+```
+
+The landing page is `baseURL`, or the first absolute route's origin when `baseURL` is absent.
+The audit also visits every configured route.
+With no live routes or base URL, it measures static HTML under `sources` with scripts disabled.
+Set `includeStatic: true` to measure those files alongside live routes.
+
+Each route starts in its baseline `state` (default `default`).
+Additional `states` accept a unique `name`, ordered `steps` and an optional visible `waitFor` selector.
+Use explicit fixture controls whose actions are safe to repeat.
+To simulate a failed service read, add `"readResponses":[{"path":"/api/changes","status":503}]` to a named live relationship state.
+Before navigation, Holz configures that state's disposable browser to answer matching same-origin GET fetch and XMLHttpRequest calls with the given HTTP error and an empty body.
+The path matches exactly and covers all query strings.
+Use the state's `waitFor` selector to confirm the visible failure before measuring or capturing it.
+Steps support `click`, `hover`, `focus`, `fill` and `press`.
+For `fill` and `press`, supply a string `value` containing the text or Playwright key name.
+Every viewport and theme combination repeats each state from a fresh page load.
+The defaults are the existing `viewport` and the light color scheme.
+Themes select the browser's preferred color scheme.
+The existing-app CLI workflow samples a desktop and a phone in both color schemes by default.
+Set `viewports` and `themes` to choose a different matrix.
+Use `holz refactor --evidence` to read control geometry, computed appearance, semantic states and keyboard-focus changes.
+The focus walk reports controls it could reach, sampling limits and unsupported states.
+Live project references with matching fixture URLs can supply previously recorded interaction steps.
+
+The first baseline of each configured live page reports up to 64 distinct same-origin links in document order.
+The combined list is in `coverage.discoveredLinks`.
+`coverage.truncated` indicates that a page exceeded the link reporting limit.
+`maxDiscoveredRoutes` controls how many additional linked pages the audit reads across the run (default 0, maximum 8, one hop).
+Use discovery reads on fixtures where GET and HEAD are safe.
+Live requests allow same-origin GET and HEAD and up to eight same-origin redirects.
+Cross-origin requests, additional document navigations, writes and WebSocket connections are blocked.
+Navigation, state and measurement failures appear in the affected sample's `gaps` and the remaining samples continue.
+
+To capture one example, pass `captureScope: { route, state, viewport, theme, selectors }` using a returned sample's coordinates and the relationship's CSS selectors.
+After the fixture reaches that state and every selector is visible, the audit saves a viewport PNG and sets that sample's `image` to its path relative to `storageRoot`.
+Each audit attempts at most one capture.
+An unmatched or unavailable capture adds a message to `coverage.gaps`.
 
 ## Reading evidence
 

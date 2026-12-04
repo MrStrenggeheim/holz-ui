@@ -115,12 +115,31 @@ test('one review verifies a throwaway choice, shares a preference and applies a 
     } finally {await review.close();}
   });
 
+test('a scoped refactor catches a reintroduced difference after repair and leaves app edits to the owner',
+  {skip:!playwright(process.cwd()), timeout:60000}, t=>{
+    const {make,run}=workspace(t), root=make('relationship'), file=path.join(root,'index.html');
+    const content='<header><button>Previous</button><input type="search"></header>';
+    const inconsistent='<style>button {border-radius:1em} input {border-radius:0}</style>'+content;
+    fs.writeFileSync(file,inconsistent);
+    const initialized=run(root,['init','--no-agent']);
+    const difference=initialized.queue.find(item=>item.rule==='toolbar-radius');
+    assert(difference);
+    assert.deepEqual(initialized.decisions,[]);
+    run(root,['refactor',difference.id,'adopt']);
+    assert.equal(fs.readFileSync(file,'utf8'),inconsistent);
+    assert.equal(run(root,['check','--visual'],1).coverage.relationships.violated,1);
+    fs.writeFileSync(file,'<style>button,input {border-radius:inherit}</style>'+content);
+    assert.equal(run(root,['check','--visual']).coverage.relationships.fulfilled,1);
+    fs.writeFileSync(file,inconsistent);
+    assert.equal(run(root,['check','--visual'],1).coverage.relationships.violated,1);
+  });
+
 test('a one-off concept receipt catches a later visual regression without project files',
   {skip:!playwright(process.cwd()),timeout:35000},async t=>{
     const {env,make,run}=workspace(t), root=make('concept');
     const alt=path.join(root,'other.html'), original=fs.readFileSync(example,'utf8');
     fs.writeFileSync(alt,original.replaceAll('#823f31','#13415a'));
-    const review=await start(root,env,'concept','save-directions','index.html','other.html');
+    const review=await start(root,env,'concept','--viewport','390x844','save-directions','index.html','other.html');
     try {
       const receipt=await review.select({lifetime:'once',choice:1,scopeMode:'concept'});
       assert(run(root,['check','--decision','-'],0,JSON.stringify(receipt)).ok);

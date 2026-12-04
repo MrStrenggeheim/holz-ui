@@ -16,7 +16,9 @@ const help = `holz-ui · Design guidance anywhere, project memory on demand
   holz check --decision -                  Verify a review receipt read from stdin
   holz check --visual --a11y --run          Check applicable treatments, accessibility and scenarios
   holz install | doctor | mcp               Install for this user, inspect discovery, or serve MCP
-  holz init [--agent] [--spec FILE]         Establish project memory
+  holz init [--route LANDING --route PAGE]   Initialize and measure a running UI
+  holz refactor [--capture ID]              Inspect the queue or capture one example
+  holz refactor ID adopt|exception|defer    Record the owner's choice for one scope
   holz list [TYPE] | get ID                 Browse visible records
   holz prefer ID                           Remember an existing adopted decision for this user
 
@@ -29,7 +31,7 @@ const {positionals,values} = parseArgs({allowPositionals:true,options:{
   root:{type:'string'},agent:{type:'boolean'},'no-agent':{type:'boolean'},spec:{type:'string'},user:{type:'boolean'},
   limit:{type:'string'},port:{type:'string'},all:{type:'boolean'},changed:{type:'boolean'},
   json:{type:'boolean'},text:{type:'boolean'},run:{type:'boolean'},visual:{type:'boolean'},help:{type:'boolean'},
-  preferences:{type:'boolean'},render:{type:'boolean'},a11y:{type:'boolean'},
+  preferences:{type:'boolean'},render:{type:'boolean'},a11y:{type:'boolean'},capture:{type:'string'},reason:{type:'string'},viewport:{type:'string'},evidence:{type:'boolean'},
   'claude-plugin':{type:'boolean'},route:{type:'string',multiple:true},source:{type:'boolean'},decision:{type:'string'}
 }});
 const [cmd,...args] = positionals;
@@ -37,10 +39,18 @@ const base = path.resolve(values.root || process.cwd());
 const output = value => console.log(JSON.stringify(value,null,2));
 const readJSON = file => JSON.parse(fs.readFileSync(file,'utf8'));
 
+function conceptViewport(value) {
+  if (!value) return undefined;
+  const match = /^(\d{1,4})x(\d{1,4})$/.exec(value);
+  if (!match || !Number(match[1]) || !Number(match[2])) throw Error('Use a viewport such as 390x844.');
+  return {width:Number(match[1]),height:Number(match[2])};
+}
+
 async function initialize(root) {
   const {init,list,put} = await import('../lib/store.mjs');
   fs.mkdirSync(root,{recursive:true});
-  init(root);
+  const routes = cmd === 'init' ? values.route : undefined;
+  init(root, routes ? {config:{audit:{routes}}} : {});
   const ignored=path.join(root,'.holz/.gitignore');
   if(!fs.existsSync(ignored)) fs.writeFileSync(ignored,'cache/\nindex.sqlite*\n');
   if(!values['no-agent'] && cmd==='init') (await import('../lib/install.mjs')).installAgent(root);
@@ -63,7 +73,10 @@ async function run() {
   }
   if(cmd==='init'){
     await initialize(base);
-    output({root:base});return;
+    const {inspectProject,projectReport,formatReview} = await import('../lib/onboarding.mjs');
+    const report=projectReport(base,await inspectProject(base,values.route),values.evidence);
+    if(values.text) console.log(formatReview(report)); else output({root:base,...report});
+    return;
   }
   if(cmd==='demo'){
     if(!args[0]) throw Error('Supply a new demo directory');
@@ -111,12 +124,34 @@ async function run() {
     else {const r=visible.get(args[0]);if(!r)throw Error('Unknown record '+args[0]);output({...r.record,origin:r.origin});}
     return;
   }
-  if(cmd==='audit'){output(await runAudit({screenshots:!!project && !!values.render}));return;}
+  if(cmd==='audit'){output(await runAudit({screenshots:false}));return;}
+  if(cmd==='refactor'){
+    if(!project) throw Error('Run holz init in this project before reviewing changes.');
+    const {inspectProject,projectReport,formatReview} = await import('../lib/onboarding.mjs');
+    const {decide} = await import('../lib/relationship-decisions.mjs');
+    const measurements = await inspectProject(root,values.route);
+    if(args.length) {
+      if(args.length!==2 || values.capture) throw Error('Supply one candidate ID and one action.');
+      output(decide(root,measurements,args[0],args[1],values.reason));return;
+    }
+    const report = projectReport(root,measurements,values.evidence);
+    if(values.capture) {
+      const candidate = report.queue.find(item=>item.id===values.capture);
+      if(!candidate) throw Error('This candidate is absent from the current review.');
+      const evidence = await inspectProject(root,values.route,{captureScope:candidate.scope,captureOnly:true});
+      const images=evidence.relationships.flatMap(sample=>sample.image ? [sample.image] : []);
+      output({candidate,images,gaps:evidence.coverage?.gaps,warnings:evidence.warnings});
+      if(!images.length) process.exitCode=1;
+      return;
+    }
+    if(values.text) console.log(formatReview(report)); else output(report);
+    return;
+  }
   if(cmd==='review' || cmd==='concept' || cmd==='gallery'){
     if(cmd==='gallery' && !project) throw Error('Use holz init to start a project gallery, or holz review for a session');
     const store=evidenceRoot();
-    const result=cmd==='review'?await runAudit({screenshots:true,mode:'computed'})
-      :cmd==='concept'?await (await import('../lib/snapshot.mjs')).directions(root,args[0],args.slice(1),{storageRoot:store})
+    const result=cmd==='review'?await runAudit({screenshots:!!values.render,mode:'computed'})
+      :cmd==='concept'?await (await import('../lib/snapshot.mjs')).directions(root,args[0],args.slice(1),{storageRoot:store,viewport:conceptViewport(values.viewport)})
       :{groups:[]};
     const {serve}=await import('../lib/review.mjs');
     const {url}=await serve(store,result,{targetRoot:root,projectRoot:project,port:Number(values.port||0),gallery:cmd==='gallery',
@@ -135,8 +170,21 @@ async function run() {
       decisions.push(record);
     }
     const verifyTreatments=values.visual || decisions.some(d=>d.scopeMode!=='concept');
-    const auditResult=verifyTreatments?await runAudit({includeUniform:true,mode:'computed'}):undefined;
+    const scoped = values.visual && project && list(root).some(r=>r.scopeMode==='relationship' && r.action==='adopt');
+    const {inspectProject,projectReport} = await import('../lib/onboarding.mjs');
+    const scopedAudit = scoped ? await inspectProject(root,values.route,{includeUniform:true}) : undefined;
+    // Legacy style receipts may include static targets outside the relationship routes.
+    const legacy = decisions.some(d=>d.scopeMode!=='concept') || (values.visual && project && list(root).some(r=>r.type==='decision' && r.scopeMode!=='concept'));
+    const auditResult=verifyTreatments && (!scoped || legacy) ? await runAudit({includeUniform:true,mode:'computed'}) : undefined;
     const result=await check(root,{...values,decisions,auditResult});
+    if(scopedAudit) {
+      const report = projectReport(root,scopedAudit);
+      result.relationshipDecisions = report.decisions;
+      result.coverage.relationships = report.coverage;
+      for(const item of report.decisions.filter(d=>d.action==='adopt' && d.status!=='fulfilled')) {
+        result.findings.push({id:item.id,severity:'error',file:item.scope.route,message:'Adopted relationship is '+item.status});
+      }
+    }
     if(values.a11y){
       const cfg=config(root);
       if(values.route){cfg.sources=[];cfg.audit={...cfg.audit,routes:values.route};}
@@ -147,7 +195,7 @@ async function run() {
     for(const d of decisions.filter(d=>d.scopeMode==='concept')){
       const fixture=d.fixture || d.usages?.[0]?.file || d.scope?.[0]?.file;
       if(!fixture)throw Error('Direction receipt is missing its fixture');
-      const hash=createHash('sha256').update(await capture(root,fixture)).digest('hex');
+      const hash=createHash('sha256').update(await capture(root,fixture,{viewport:d.viewport})).digest('hex');
       result.references.push({id:d.id,hash,baseline:d.variantId,match:hash===d.variantId});
     }
     if(project && values.visual){

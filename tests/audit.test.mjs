@@ -6,6 +6,7 @@ import { createHash } from 'node:crypto';
 import os from 'node:os';
 import path from 'node:path';
 import { audit } from '../lib/audit.mjs';
+import { measureRelationships } from '../lib/relationships.mjs';
 import { playwright } from '../adapters/playwright.mjs';
 import { capture, directions } from '../lib/snapshot.mjs';
 import { init } from '../lib/store.mjs';
@@ -40,6 +41,63 @@ test('source observations preserve references and distinguish evidence from meas
 });
 
 const available = Boolean(playwright(process.cwd()));
+test('relationships retain measured failures, repaired states and unreachable hover targets', {skip: !available}, async t => {
+  const browser = await playwright(process.cwd()).chromium.launch({
+    executablePath: process.env.CHROMIUM_EXECUTABLE || undefined
+  });
+  t.after(() => browser.close());
+  const page = await browser.newPage();
+  await page.setContent(`<!doctype html><style>
+    main { display: flex; align-items: start; }
+    header, nav { display: flex; padding: 8px; height: 24px; min-width: 120px; }
+    nav { height: 36px; }
+    nav button { border-radius: 50%; }
+    header:hover { background: silver; }
+    .fixed nav button { border-radius: inherit; }
+    .fixed nav { height: 24px; }
+    .fixed header button:hover { background: navy; }
+  </style>
+  <main><section><nav role="toolbar"><a href="#go">Go</a><button>Run</button></nav></section>
+  <aside><section><header id="row" draggable="true"><button data-holz-key="more:1">More</button></header></section></aside></main>
+  <main><aside><nav id="article-tree" style="height:230px">Contents</nav></aside>
+  <article><header><nav id="crumbs">Location</nav></header></article></main>
+  <ul><li><button>Ordinary item</button></li></ul>
+  <div role="button" style="display:inline-flex"><button>Full coverage</button></div>`);
+  const first = await measureRelationships(page);
+  const rules = ['aligned-sibling-bands', 'nested-interactive-hover', 'toolbar-radius'];
+  assert.deepEqual(first.findings.map(f => f.rule).sort(), rules, JSON.stringify(first));
+  assert.equal(first.gaps.length, 1);
+  assert.equal(first.gaps[0].state, 'parentHover');
+  for (const {proposal, ...finding} of first.findings) {
+    assert.ok(proposal);
+    assert.ok(first.observations.some(o => o.rule === finding.rule && !o.passes));
+    for (const selector of finding.selectors) assert.equal(await page.locator(selector).count(), 1);
+  }
+  const band = first.observations.find(o => o.rule === 'aligned-sibling-bands');
+  assert.ok(band.selectors.includes('#row'));
+  assert.ok(first.observations.every(o => !o.selectors.includes('#article-tree')));
+  assert.notEqual(band.measurements.boxes[0].bottom, band.measurements.boxes[1].bottom);
+  await page.evaluate(() => document.body.classList.add('fixed'));
+  const repaired = await measureRelationships(page);
+  assert.deepEqual(repaired.findings, []);
+  assert.deepEqual(repaired.observations.map(o => o.rule).sort(), rules);
+  for (const observation of repaired.observations) {
+    assert.equal(observation.passes, true);
+    assert.deepEqual(observation.selectors, first.findings.find(f => f.rule === observation.rule).selectors);
+  }
+  const hover = repaired.observations.find(o => o.rule === 'nested-interactive-hover').measurements;
+  assert.notDeepEqual(hover.rest.parent, hover.parentHover.parent);
+  assert.notDeepEqual(hover.parentHover.child, hover.childHover.child);
+  assert.deepEqual(hover.parentHover.parent, hover.childHover.parent);
+  await page.evaluate(() => {
+    const parent = document.querySelector('#row');
+    parent.draggable = false;
+    parent.style.cursor = 'grab';
+  });
+  const cursorParent = await measureRelationships(page);
+  assert.ok(cursorParent.observations.some(o => o.rule === 'nested-interactive-hover' && o.selectors[0] === '#row'));
+});
+
 test('source-only scan honors target config and creates storage only for explicit caching', async t => {
   const root = await fixture(t);
   const storageRoot = path.join(await fixture(t), 'evidence');
@@ -145,4 +203,68 @@ test('live routes measure current DOM and report the URL when source location is
   const b = (await run()).groups[0].variants[0];
   assert.notEqual(a.id,b.id);
   assert.equal(b.styles.color,'rgb(0, 0, 255)');
+});
+
+test('relationship reads follow same-origin redirects and isolate fixture actions', {skip: !available}, async t => {
+  const root = await fixture(t);
+  async function listen(server) {
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    t.after(() => new Promise(resolve => { server.close(resolve); server.closeAllConnections(); }));
+    return 'http://127.0.0.1:' + server.address().port;
+  }
+  const offOrigin = [];
+  const external = await listen(createServer((req, res) => { offOrigin.push(req.url); res.end(); }));
+  const requests = [];
+  const server = createServer((req, res) => {
+    requests.push(req.method + ' ' + req.url);
+    if (req.url === '/' || req.url === '/away') {
+      res.writeHead(307, {location: req.url === '/' ? '/fixture/' : external + '/private'});
+    } else if (req.url === '/fixture/') {
+      res.writeHead(200, {'content-type':'text/html'});
+      res.write(`<input id="query"><nav hidden><button id="a">A</button><button>B</button></nav>
+        <a href="item">item</a><a href="another">another</a><button hidden id="retry">Retry</button>
+        <script>
+        document.querySelector('input').onkeydown = event => {
+          if (event.key === 'Enter' && event.target.value === 'fixture') document.querySelector('nav').hidden = false;
+        };
+        const ws = new WebSocket(location.origin.replace('http:', 'ws:') + '/socket');
+        Promise.all([fetch('/api/changes?since=42').then(response => document.querySelector('#retry').hidden = response.status !== 503),
+          fetch('/head', {method:'HEAD'}), fetch('/write', {method:'POST'}).catch(() => {}),
+          new Promise(resolve => ws.onclose = resolve)]).then(() => document.body.id = 'ready');
+        </script>`);
+    }
+    res.end();
+  });
+  server.on('upgrade', (req, socket) => { requests.push('upgrade ' + req.url); socket.destroy(); });
+  const baseURL = await listen(server);
+  const viewport = {width: 480, height: 640};
+  const report = await audit(root, {
+    relationships: true, baseURL, viewport, screenshots: true, maxDiscoveredRoutes: 1,
+    routes: [{path:'/', waitFor:'#ready', states:[{name:'entered', steps:[
+      {action:'fill', selector:'#query', value:'fixture'}, {action:'press', selector:'#query', value:'Enter'}
+    ], waitFor:'#a'}, {name:'service-error', readResponses:[{path:'/api/changes', status:503}],
+      waitFor:'#retry'}]}, '/away'],
+    captureScope: {route:baseURL + '/fixture/', state:'entered', viewport, theme:'light', selectors:['#a']}
+  });
+  const {relationships, coverage} = report;
+  const entered = relationships.find(sample => sample.state === 'entered');
+  assert.equal(entered.route, baseURL + '/fixture/');
+  const serviceError = relationships.find(sample => sample.state === 'service-error');
+  assert.ok(serviceError.controls.some(control => control.selector === '#retry'));
+  assert.ok(!entered.controls.some(control => control.selector === '#retry'));
+  assert.ok(serviceError.gaps.some(gap => gap.reason.includes('Blocked POST')));
+  assert.equal(requests.filter(request => request === 'GET /api/changes?since=42').length, 2);
+  assert.ok(entered.observations.length > 0);
+  assert.ok(entered.gaps.some(gap => gap.reason.includes('Blocked POST')));
+  assert.ok(entered.gaps.some(gap => gap.reason.includes('Blocked WebSocket')));
+  assert.equal(relationships.filter(sample => sample.image).length, 1);
+  const png = await readFile(path.join(root, entered.image));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [viewport.width, viewport.height]);
+  assert.ok(relationships.find(sample => sample.route.endsWith('/away')).gaps.some(gap =>
+    gap.reason.includes('Blocked redirect') && gap.reason.includes(external)));
+  assert.deepEqual(coverage.discoveredLinks, [baseURL + '/fixture/item', baseURL + '/fixture/another']);
+  assert.ok(requests.includes('HEAD /head'));
+  assert.ok(requests.includes('GET /fixture/item'));
+  assert.ok(!requests.some(request => /write|socket|another/.test(request)));
+  assert.deepEqual(offOrigin, []);
 });

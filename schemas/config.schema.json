@@ -1,6 +1,18 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "type": "object",
+  "$defs": {
+    "viewport": {"type":"object","required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}},
+    "state": {"type":"object","required":["name"],"properties":{
+      "name":{"type":"string","minLength":1},"waitFor":{"type":"string"},
+      "readResponses":{"type":"array","items":{"type":"object","required":["path","status"],"properties":{
+        "path":{"type":"string","pattern":"^/(?!/)[^?#]*$"},"status":{"type":"integer","minimum":400,"maximum":599}
+      }}},
+      "steps":{"type":"array","items":{"type":"object","required":["action","selector"],"properties":{
+        "action":{"enum":["click","hover","focus","fill","press"]},"selector":{"type":"string","minLength":1},"value":{"type":"string"}
+      }}}
+    }}
+  },
   "properties": {
     "sources": {"type":"array","items":{"type":"string","minLength":1},"default":["."]},
     "audit": {
@@ -11,8 +23,11 @@
         "screenshots":{"type":"boolean"},
         "properties":{"type":"array","items":{"type":"string"},"minItems":1,"uniqueItems":true},
         "baseURL":{"type":"string","format":"uri"},
-        "routes":{"type":"array","items":{"oneOf":[{"type":"string"},{"type":"object","properties":{"path":{"type":"string"},"url":{"type":"string"},"waitFor":{"type":"string"}}}]}},
-        "viewport":{"type":"object","required":["width","height"],"properties":{"width":{"type":"integer","minimum":1},"height":{"type":"integer","minimum":1}}}
+        "routes":{"type":"array","items":{"oneOf":[{"type":"string"},{"type":"object","properties":{"path":{"type":"string"},"url":{"type":"string"},"waitFor":{"type":"string"},"state":{"type":"string"},"states":{"type":"array","items":{"$ref":"#/$defs/state"}}}}]}},
+        "viewport":{"$ref":"#/$defs/viewport"},
+        "viewports":{"type":"array","minItems":1,"items":{"$ref":"#/$defs/viewport"}},
+        "themes":{"type":"array","minItems":1,"items":{"enum":["light","dark"]}},
+        "maxDiscoveredRoutes":{"type":"integer","minimum":0,"maximum":8}
       }
     }
   }

@@ -9,7 +9,7 @@ The skill covers flows, visual hierarchy, typography, spacing, accessibility, an
 ## Install for your account
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.1.1 -- holz install
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.1 -- holz install
 ```
 
 Requires Node 24 and read access to this repository.
@@ -27,6 +27,12 @@ Suppose a writer wants to publish a draft, but **Publish** is one of nine equall
 | Verify the decision | `holz check --a11y --route http://localhost:3000/editor` | It runs an accessibility scan, renders the narrow layout, and uses the keyboard to reach Publish and dismiss the menu. |
 
 ## When you want a say
+
+For an existing app, start its normal server and run `holz init --route LANDING_URL --route POPULATED_URL`.
+Read the measured relationships and coverage gaps with `holz refactor`.
+Choose one finding and its scope before changing the app.
+An exception preserves an intentional difference, and a deferral leaves a decision for later.
+The [existing-app workflow](docs/workflow.md) explains how to verify the result.
 
 If two layouts serve the task equally well, your agent can show them side by side with `holz concept`.
 For an existing interface, `holz review` lets you compare variations already in use.
