@@ -22,8 +22,12 @@ Requires Node.js 24 or later.
 
 ## Quickstart
 
-Suppose a writer wants to publish a draft, but **Publish** is one of nine equally prominent toolbar buttons.
-Start the app locally and open a draft in the editor.
+Suppose you maintain a blogging app.
+A writer finishes a post and asks, “How do I put this online?”
+The **Publish** button sits between **Insert link** and **Add image**, and all three look alike.
+You ask your coding agent to make **Publish** easy to find while keeping the editing tools within reach.
+
+For this example, the blogging app runs at `http://localhost:3000` with a draft open at `/editor`.
 
 | Step | Command or action | What happens in the editor example |
 | --- | --- | --- |
@@ -32,7 +36,7 @@ Start the app locally and open a draft in the editor.
 | 3. Find existing choices | `holz context "primary actions"` | The agent looks for an approved primary button and rules that apply to other editors. |
 | 4. Inspect the interface | `holz refactor --text` | The agent examines measured differences between toolbar controls and checks which come from their shared implementation. |
 | 5. Review existing treatments | `holz review` | You compare the button styles already in use and choose which one Publish should share. |
-| 6. Compare layouts | `holz concept publish inline.html overflow.html` | The agent prepares two HTML fixtures with the same draft. You compare keeping secondary tools inline with moving them into a menu. |
+| 6. Compare layouts | `holz concept publish inline.html overflow.html` | The agent builds two versions of the same editor. One puts **Publish** at the right end of the toolbar. The other also moves **Insert link** and **Add image** into an **Insert** menu. |
 | 7. Make the edit | Agent edits the shared toolbar | The agent applies the chosen layout and checks that closing the menu returns keyboard focus to its button. |
 | 8. Verify | `holz check --visual --a11y --run` | Holz checks approved visual choices, scans for accessibility problems and runs the project’s registered interaction tests. |
 
