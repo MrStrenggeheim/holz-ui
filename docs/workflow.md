@@ -3,6 +3,14 @@
 Start with `holz guide "simplify this toolbar" --text` in any directory.
 Run `holz init` when you want to keep shared project decisions.
 
+## Review the component family first
+
+Start with the reported instance, identify its shared component and inspect how it composes with its containers and content.
+Compare its other callers at equivalent states, including different placements, empty content and overflow.
+Establish which layer owns spacing, scrolling, alignment and feedback before proposing a change.
+Verify the shared treatment across callers and record intentional exceptions.
+The `familyReview` in the audit report surfaces peer differences and hosting locations; `--evidence` includes the measured members.
+
 ## Existing apps
 
 Start from the URL users normally open and include a populated page.

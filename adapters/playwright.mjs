@@ -42,9 +42,9 @@ const types = { '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png'
   '.woff2': 'font/woff2', '.html': 'text/html', '.htm': 'text/html', '.js': 'application/javascript' };
 const origin = 'http://holz-static.invalid';
 
-export async function rendered(browser, { targetRoot, file, source, route, settings, saveImage, inspect, onRoute, collectRows = true }) {
+export async function rendered(browser, { targetRoot, file, source, route, settings, saveImage, inspect, onRoute, collectRows = true, deviceScaleFactor = 1 }) {
   const page = await browser.newPage({ viewport: settings.viewport, colorScheme: settings.theme, serviceWorkers: 'block',
-    javaScriptEnabled: !source, reducedMotion: 'reduce' });
+    javaScriptEnabled: !source, reducedMotion: 'reduce', deviceScaleFactor });
   const dependencies = new Map();
   const warnings = new Set();
   try {

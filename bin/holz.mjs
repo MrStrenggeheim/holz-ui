@@ -25,7 +25,9 @@ const help = `holz-ui · Design guidance anywhere, project memory on demand
 Project records: put FILE, inventory, tokens FILE THEME_ID, gallery, snapshot ID,
 compare, approve ID HASH. Run holz demo DIR for a sample project.
 Use --root DIR to work from another location. For guidance, --text gives a readable
-summary and --limit N bounds the number of results. JSON is the default.`;
+summary and --limit N bounds the number of results. JSON is the default.
+For painted bottom seams, configure audit.routes[].paintedEdges in holz.config.json
+and run holz init --evidence or holz refactor --evidence.`;
 
 const {positionals,values} = parseArgs({allowPositionals:true,options:{
   root:{type:'string'},agent:{type:'boolean'},'no-agent':{type:'boolean'},spec:{type:'string'},user:{type:'boolean'},

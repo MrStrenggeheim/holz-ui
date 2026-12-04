@@ -121,6 +121,8 @@ Set `includeStatic: true` to measure those files alongside live routes.
 
 Each route starts in its baseline `state` (default `default`).
 Additional `states` accept a unique `name`, ordered `steps` and an optional visible `waitFor` selector.
+For a desktop-only fixture such as a collapsed sidebar, set `"minWidth": 901` on its named state.
+Holz runs that state at viewport widths of 901 CSS pixels and above, skipping its navigation, actions and waits on narrower screens.
 Use explicit fixture controls whose actions are safe to repeat.
 To simulate a failed service read, add `"readResponses":[{"path":"/api/changes","status":503}]` to a named live relationship state.
 Before navigation, Holz configures that state's disposable browser to answer matching same-origin GET fetch and XMLHttpRequest calls with the given HTTP error and an empty body.
@@ -128,7 +130,7 @@ The path matches exactly and covers all query strings.
 Use the state's `waitFor` selector to confirm the visible failure before measuring or capturing it.
 Steps support `click`, `hover`, `focus`, `fill` and `press`.
 For `fill` and `press`, supply a string `value` containing the text or Playwright key name.
-Every viewport and theme combination repeats each state from a fresh page load.
+Every eligible viewport and theme combination repeats each state from a fresh page load.
 The defaults are the existing `viewport` and the light color scheme.
 Themes select the browser's preferred color scheme.
 The existing-app CLI workflow samples a desktop and a phone in both color schemes by default.
@@ -136,6 +138,41 @@ Set `viewports` and `themes` to choose a different matrix.
 Use `holz refactor --evidence` to read control geometry, computed appearance, semantic states and keyboard-focus changes.
 The focus walk reports controls it could reach, sampling limits and unsupported states.
 Live project references with matching fixture URLs can supply previously recorded interaction steps.
+
+### Painted bottom seams
+
+When two adjacent surfaces should share a continuous bottom edge, add their CSS selectors to that route in `holz.config.json`.
+Each pair lists the left surface first and the right surface second.
+Choose unique, stable selectors for both surfaces.
+
+```json
+{
+  "audit": {
+    "baseURL": "http://127.0.0.1:5173",
+    "routes": [{
+      "path": "/editor",
+      "waitFor": "#editor-ready",
+      "paintedEdges": [["#sidebar-header", "#editor-header"]]
+    }]
+  }
+}
+```
+
+Run `holz init --evidence` to initialize and measure the project, or `holz refactor --evidence` to repeat the measurement.
+The selector list opts in only that route across its configured states, viewports and themes.
+Omitting the list or setting it to `[]` skips painted-edge sampling.
+The detector shares one viewport screenshot across all pairs before the hover and keyboard checks change the page.
+A borderline difference or a low-contrast line that is consistent across the sampled strips triggers a second render, shared by the affected pairs.
+Holz opens a fresh read-only browser context at 2× device scale with the same CSS viewport, theme, synthetic read responses, fixture actions and waits.
+
+Inspect `measurements[].observations`, `findings` and `gaps` for `painted-edge-continuity`.
+Measurements report the offset and stroke thicknesses in CSS pixels and the device scale factor.
+A confirmed difference enters the refactor queue with the ordered selectors, route, state, viewport and theme.
+A seam with matching painted centers and thicknesses supplies positive evidence for that scope.
+For low-contrast paint, both renders must independently show matching centers and thicknesses to verify alignment.
+Equal centers with different stroke thicknesses produce a finding.
+Ambiguous double lines, unreadable seams and borderline offsets that the replay cannot confirm leave gaps.
+Record an owner decision with `holz refactor ID adopt|exception|defer` and verify adopted scopes with `holz check --visual`.
 
 The first baseline of each configured live page reports up to 64 distinct same-origin links in document order.
 The combined list is in `coverage.discoveredLinks`.
@@ -152,6 +189,24 @@ Each audit attempts at most one capture.
 An unmatched or unavailable capture adds a message to `coverage.gaps`.
 
 ## Reading evidence
+
+Holz compares the painted bottom boundaries of repeated horizontal control strips and the top accents of their selected items.
+This peer comparison works across separate hosts, including strips in stacked or side-by-side panes.
+Candidates under `peer-strip-bottom-edge` and `peer-selected-top-edge` report device-pixel profiles.
+They expose a focus-dependent boundary or an overlapping layer that hides part of a stripe even when DOM boxes have identical heights.
+Exercise both focus directions in the fixture; ambiguous samples remain inconclusive.
+
+The `shared-interaction-treatment` comparison groups resizable separators by purpose across hosts and orientations.
+For other controls, use matching `data-holz-purpose` and `data-holz-part` values to identify equivalent jobs.
+It compares visible paint, cross-axis stroke thickness and hover transition timing.
+Transparent pointer hit areas can differ without changing the visible treatment.
+The result is a scoped review candidate; check fixture state, accessibility needs and approved variants before changing an implementation.
+
+The `labeled-control-inline-clearance` relationship measures the visible label and inline icon boxes against the inside edges of their control.
+It accounts for layout, borders and writing direction, including controls that create space through centering.
+An edge with one CSS pixel or less of clearance becomes a review candidate.
+Check the component family to choose an appropriate inset or preserve an intentional flush treatment.
+Icon-only controls and vertical writing modes are outside this measurement.
 
 Groups have `{ id, role, variants }`.
 Holz uses `data-holz-role`, `data-component` or `data-role` first, then an authored ARIA role or a recognized native role.

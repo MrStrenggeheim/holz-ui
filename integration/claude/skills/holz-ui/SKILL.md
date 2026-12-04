@@ -5,6 +5,27 @@ description: Design, implement, critique and verify interface changes using Holz
 
 # Design a change someone can verify
 
+## Start with the shared composition
+
+Treat a visible defect as the entry point to a component family review.
+Before proposing a spacing, alignment, typography, color or interaction change:
+
+1. Identify the job, shared component, enclosing layout and content it hosts.
+2. Trace the implementation to other callers. Compare examples in each host with equivalent content and state.
+   Include sparse, populated and overflowing content, expanded and collapsed states, and alternate placements where applicable.
+3. Inventory the implementations for this job, including each paint layer and its rest, hover, focus and drag treatments.
+   Reuse the existing primitive across hosts. A different positioning or input algorithm can still use the same paint and motion.
+   Distinguish the pointer hit area from the visible stroke.
+   Assign responsibility. The shell can own the header, boundary and scrolling; the content can own rows and indentation.
+   Identify missing space, doubled space and intentional full-bleed variants.
+4. Choose a reusable contract and identify its affected callers. Show any intentional exception and the condition that requires it.
+5. Apply an approved change at the owning layer and exercise another composition that uses it.
+
+Start every existing-app review with the family evidence in `holz refactor`.
+Rendered differences give the agent leads for investigation.
+Use source inspection and screenshots to judge whether similar-looking instances really serve the same purpose.
+A family whose members look identical can still fail when first placed in a different host.
+
 ## Initializing or refactoring an existing app
 
 1. Start with `holz init --route LANDING --route POPULATED` and inspect the coverage.
@@ -14,6 +35,9 @@ description: Design, implement, critique and verify interface changes using Holz
    Compare controls sharing a job, neighboring layout bands, and nested interactions against the surrounding surface.
    Show measured values, the affected surfaces and the practical consequence.
    Check existing decisions for deliberate exceptions.
+   For an intended continuous bottom seam, opt in on its route with `"paintedEdges": [["#left-header", "#right-header"]]` in `holz.config.json` under `audit.routes`.
+   Run `holz refactor --evidence` to see aligned pairs, measured differences and sampling gaps.
+   Holz independently replays borderline differences and readable low-contrast seams at 2× with the same viewport, theme and fixture state.
 3. Use `holz refactor --capture ID` for a representative view when measurements need context.
    Compare layout alternatives at the same width, content and state using `holz concept`.
 4. Ask the owner which identified scope to unify, keep as an exception or defer.

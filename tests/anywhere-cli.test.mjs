@@ -148,3 +148,17 @@ test('a one-off concept receipt catches a later visual regression without projec
       assert.deepEqual(fs.readdirSync(root).sort(),['index.html','other.html']);
     } finally {await review.close();}
   });
+
+test('labeled controls are reviewed by visible content clearance, including a nested end icon',
+  {skip:!playwright(process.cwd()),timeout:60000}, t=>{
+    const {make,run}=workspace(t), root=make('inset'), file=path.join(root,'index.html');
+    const page=(repair)=>`<style>summary{display:inline-flex;width:max-content;padding-inline:12px ${repair?'12px':'0'};gap:4px}button{width:120px;padding:0;text-align:center}</style>
+      <details><summary id="trigger"><span>Details</span><svg width="12" height="12"><circle cx="6" cy="6" r="4"/></svg></summary></details><button>Open</button>`;
+    fs.writeFileSync(file,page(false));
+    const review=run(root,['init','--no-agent']);
+    const hits=review.queue.filter(c=>c.rule==='labeled-control-inline-clearance');
+    assert.equal(hits.length,1);
+    run(root,['refactor',hits[0].id,'adopt']);
+    fs.writeFileSync(file,page(true));
+    assert.equal(run(root,['check','--visual']).coverage.relationships.fulfilled,1);
+  });

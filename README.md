@@ -6,10 +6,18 @@ A coding agent can use the Holz design skill from its first task.
 It starts with what someone needs to accomplish, uses design principles to choose the layout and interaction, then renders the result and tries the task.
 The skill covers flows, visual hierarchy, typography, spacing, accessibility, and recovery when something goes wrong.
 
+## Review the component family first
+
+Start with the reported instance, identify its shared component and inspect how it composes with its containers and content.
+Compare its other callers at equivalent states, including different placements, empty content and overflow.
+Establish which layer owns spacing, scrolling, alignment and feedback before proposing a change.
+Verify the shared treatment across callers and record intentional exceptions.
+The `familyReview` in the audit report surfaces peer differences and hosting locations; `--evidence` includes the measured members.
+
 ## Install for your account
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.2.1 -- holz install
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.3.0 -- holz install
 ```
 
 Requires Node 24 and read access to this repository.

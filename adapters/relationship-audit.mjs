@@ -2,6 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { inside } from '../lib/files.mjs';
 import { parseSource } from './source.mjs';
 import { controlInventory } from '../lib/control-inventory.mjs';
+import { componentFamilies } from '../lib/component-families.mjs';
+import { measurePeerEdges } from '../lib/peer-edges.mjs';
+import { measureInteractionTreatments } from '../lib/interaction-treatments.mjs';
+import { inspectPaintedEdges, validatePaintedEdges } from './painted-edge-audit.mjs';
 
 function bounded(value, max, name) {
   if (!Number.isInteger(value) || value < 0 || value > max) throw new Error('Invalid ' + name);
@@ -56,6 +60,9 @@ export async function relationshipAudit({ targetRoot, settings, routes, htmlFile
     scope.selectors.every(s => typeof s === 'string' && s.trim()))) throw new Error('Invalid captureScope');
   let captureAttempted = false;
   const queue = [...routes];
+  for (const route of routes) {
+    if (route.paintedEdges !== undefined) validatePaintedEdges(route.paintedEdges);
+  }
   if ((settings.baseURL || routes.length) && !settings.sourceOnly) {
     const url = new URL(settings.baseURL || new URL(routes[0].url).origin);
     if (!['http:', 'https:'].includes(url.protocol)) throw new Error('Expected HTTP landing route');
@@ -79,7 +86,12 @@ export async function relationshipAudit({ targetRoot, settings, routes, htmlFile
     }
     const states = [{ name: route.state ?? 'default' }, ...(route.states ?? [])];
     if (new Set(states.map(s => s.name)).size !== states.length) throw new Error('Duplicate fixture state');
+    for (const state of states) {
+      if (state.minWidth !== undefined && (!Number.isInteger(state.minWidth) || state.minWidth < 0))
+        throw new Error('Expected state.minWidth to be a nonnegative integer in CSS pixels');
+    }
     for (const state of states) for (const viewport of viewports) for (const theme of themes) {
+      if (viewport.width < (state.minWidth ?? 0)) continue;
       if (settings.captureOnly && scope && (captureAttempted || scope.state !== state.name || scope.theme !== theme ||
           scope.viewport.width !== viewport.width || scope.viewport.height !== viewport.height)) continue;
       if (!state?.name || typeof state.name !== 'string') throw new Error('Expected a named fixture state');
@@ -89,11 +101,13 @@ export async function relationshipAudit({ targetRoot, settings, routes, htmlFile
       try {
         if (!pw) throw new Error('Relationship measurements require Playwright and Chromium');
         if (sourceError) throw sourceError;
-        const result = await sample({ file: route.file, source, route, collectRows: baseline,
-          settings: { ...settings, screenshots: false, viewport, theme, readResponses: state.readResponses },
+        const fixture = {file: route.file, source, route,
+          settings: { ...settings, screenshots: false, viewport, theme, readResponses: state.readResponses }};
+        const result = await sample({ ...fixture, collectRows: baseline,
           onRoute: final => { entry.route = final; scheduled.add(final); },
           inspect: async page => {
             await applyState(page, state, settings.timeout);
+            if (!settings.captureOnly) entry.families = await page.evaluate(componentFamilies);
             if (baseline && initial.has(location)) {
               const { links, truncated } = await linksOn(page);
               coverage.truncated ||= truncated;
@@ -117,14 +131,36 @@ export async function relationshipAudit({ targetRoot, settings, routes, htmlFile
               } catch (error) { coverage.gaps.push(error.message); }
             }
             if (settings.captureOnly) return;
+            try {
+              const peers = await measurePeerEdges(page);
+              for (const group of ['observations','findings','gaps']) entry[group].push(...peers[group]);
+            } catch (error) { entry.gaps.push({reason:'Peer edge measurement failed: ' + error.message}); }
+            if (route.paintedEdges?.length) {
+              await inspectPaintedEdges(entry, page, route.paintedEdges, async measure => {
+                let evidence;
+                const replay = await sample({...fixture, deviceScaleFactor: 2, collectRows: false,
+                  onRoute: final => {
+                    if (final !== entry.route) throw new Error('Replay reached a different route: ' + final);
+                  },
+                  inspect: async fresh => {
+                    await applyState(fresh, state, settings.timeout);
+                    evidence = await measure(fresh);
+                  }});
+                entry.gaps.push(...replay.warnings.map(reason => ({reason})));
+                return evidence;
+              });
+            }
             const { measureRelationships } = await import('../lib/relationships.mjs');
-            const { gaps, ...measurements } = await measureRelationships(page);
-            Object.assign(entry, measurements);
-            entry.gaps.push(...gaps);
+            const measurements = await measureRelationships(page);
+            for (const group of ['observations', 'findings', 'gaps']) entry[group].push(...measurements[group]);
             await page.mouse.move(-1,-1);
             const inventory=await controlInventory(page);
             entry.controls=inventory.controls;
             entry.focusGaps=inventory.gaps;
+            try {
+              const treatments = await measureInteractionTreatments(page);
+              for (const group of ['observations','findings','gaps']) entry[group].push(...treatments[group]);
+            } catch (error) { entry.gaps.push({rule:'shared-interaction-treatment',reason:error.message}); }
           } });
         entry.gaps.push(...result.warnings.map(reason => ({ reason })));
         collect(result);

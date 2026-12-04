@@ -1,8 +1,11 @@
 # Visual hierarchy, typography, spacing and tokens
 
-Follow a rendered component back to its shared implementation and identify the smallest change that preserves its other callers.
+Start with the component family, its containers and the kinds of content it hosts.
+Trace the reported instance to its shared implementation and compare another caller before choosing where the change belongs.
 
-Start with a populated screen.
+Compare the family in its different hosts, with empty and overflowing content.
+Identify whether the container, shared component or content owns each boundary, inset and scrolling region.
+Then inspect a populated screen.
 Rank its heading, deciding evidence and action in reading order.
 Adjust type size, weight, proximity and alignment until the related values read together.
 Compare two density treatments using the same long title, missing value and large number. [Principles of visual design](https://www.nngroup.com/articles/principles-visual-design/)
