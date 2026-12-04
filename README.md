@@ -1,8 +1,6 @@
 <p align="center"><img src="brand/logo.png" alt="Holz Cross-stack mark" width="80" height="80"></p>
 <h1 align="center">holz-ui</h1>
 
----
-
 <p align="center">An agent-first UI/UX design framework.</p>
 
 A coding agent can use Holz for an ad hoc UI task, from figuring out what a user needs to checking the result in a browser.
