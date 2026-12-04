@@ -20,16 +20,14 @@ Requires Node.js 24 or later.
 
 ## Quickstart
 
-Suppose you maintain a blogging app.
-A writer finishes a post and asks, “How do I put this online?”
-The **Publish** button sits between **Insert link** and **Add image**, and all three look alike.
-You ask your coding agent to make **Publish** easy to find while keeping the editing tools within reach.
+Suppose you maintain a blogging app. A writer asks, “How do I put this article online?” 
+You ask your coding agent to make the ** Publish ** button easy to find while keeping the editing tools within reach.
 
 For this example, the blogging app runs at `http://localhost:3000` with a draft open at `/editor`.
 
 | Step | Command or action | What happens in the editor example |
 | --- | --- | --- |
-| 1. Initialize | `holz init --route http://localhost:3000/ --route http://localhost:3000/editor` | Holz sets up project records and measures the landing page and editor. |
+| 1. Initialize | `holz init --route localhost:3000/ --route localhost:3000/editor` | Holz sets up project records and measures the landing page and editor. |
 | 2. Understand the task | `holz guide "toolbar hierarchy" --text` | The agent traces the writer’s last step and identifies which actions need to be visible when the draft is ready. |
 | 3. Find existing choices | `holz context "primary actions"` | The agent looks for an approved primary button and rules that apply to other editors. |
 | 4. Inspect the interface | `holz refactor --text` | The agent examines measured differences between toolbar controls and checks which come from their shared implementation. |
