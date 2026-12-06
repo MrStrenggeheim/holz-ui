@@ -12,7 +12,7 @@ For an existing app, Holz helps the agent turn the interface already in use into
 ## Installation
 
 ```sh
-npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.3.0 -- holz install
+npm exec --yes --package=github:MrStrenggeheim/holz-ui#v0.3.1 -- holz install
 ```
 
 Requires Node.js 24 or later.

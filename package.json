@@ -1,6 +1,6 @@
 {
   "name": "holz-ui",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "The agentic UI framework for consistent iteration",
   "type": "module",
   "bin": {
@@ -20,7 +20,8 @@
     "integration",
     "examples",
     "docs",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "scripts": {
     "test": "node --test tests/*.test.mjs"
