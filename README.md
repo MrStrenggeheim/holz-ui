@@ -45,3 +45,8 @@ Project decisions live in `.holz/` alongside the code, so the next agent can ret
 ## Documentation
 
 [Design skill](integration/skills/holz-ui/SKILL.md) · [Rulebook and sources](docs/sources.md) · [CLI reference](docs/cli.md) · [Agent integration](docs/install.md) · [Design kit](docs/model.md) · [Reference gallery](docs/references.md)
+
+## License
+
+Holz is available for free noncommercial use under the [PolyForm Noncommercial License 1.0.0](LICENSE).
+Dependencies retain their respective licenses.

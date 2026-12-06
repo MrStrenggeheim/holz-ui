@@ -33,5 +33,6 @@
     "axe-core": "^4.14.1",
     "playwright": "^1.55.0"
   },
-  "private": true
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0"
 }
